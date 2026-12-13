@@ -241,6 +241,16 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .felt input[aria-invalid="true"], .felt select[aria-invalid="true"] { border-color: var(--roed); }
 .forslag { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 .forslag .chip { min-height: 26px; padding: 1px 9px; font-size: 12px; }
+.ukendt { grid-column: 1 / -1; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13.5px; min-height: 32px; }
+#knapBank .antal { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--papir); border: 1px solid var(--linje); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+#knapBank .antal:empty { display: none; }
+.bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
+.bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
+.bank-r:first-child { border-top: 0; }
+.bank-r .h-titel { grid-column: 1; }
+.bank-r .h-meta { grid-column: 1; }
+.bank-kanaler { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-self: start; }
+.bank-tom { color: var(--grafit); font-style: italic; padding: 8px 0; }
 .artikel-knapper { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .advarsel { border: 1px solid var(--roed); background: var(--roed-lys); color: var(--roed); border-radius: var(--r); padding: 8px 10px; font-size: 13px; margin-top: 6px; }
 .advarsel .knap { margin-left: 6px; }
@@ -322,6 +332,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
   <div class="naeste" id="naeste"></div>
   <div class="hoejre">
     <span class="sync" id="sync" data-tilstand="lokal" role="status" aria-live="polite">Gemt i browseren</span>
+    <button class="knap" id="knapBank" type="button">Artikelbank <span class="antal" id="bankAntal"></span></button>
     <button class="knap" id="knapIndstillinger" type="button">Indstillinger</button>
     <button class="knap primaer" id="knapNy" type="button">Ny historie</button>
   </div>
@@ -409,15 +420,17 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
       <fieldset>
         <legend>Online <label><input type="checkbox" name="online"> Skal udgives online</label></legend>
         <div class="felter" id="onlineFelter">
-          <label class="felt"><span>Udgivelsesdato</span><input type="date" name="onlineDato"><span class="fejl" data-fejl="onlineDato"></span></label>
-          <label class="felt"><span>Planlagt kl.</span><input type="time" name="onlineTid"></label>
+          <label class="ukendt"><input type="checkbox" name="onlineUkendt"> Dato ukendt – læg i artikelbanken</label>
+          <label class="felt" data-online-dato><span>Udgivelsesdato</span><input type="date" name="onlineDato"><span class="fejl" data-fejl="onlineDato"></span></label>
+          <label class="felt" data-online-dato><span>Planlagt kl.</span><input type="time" name="onlineTid"></label>
           <label class="felt"><span>Udgivelsesstatus</span><select name="udgivelsesstatus"></select></label>
         </div>
       </fieldset>
       <fieldset>
         <legend>Print <label><input type="checkbox" name="print"> Skal i papiravisen</label></legend>
         <div class="felter" id="printFelter">
-          <label class="felt" style="grid-column: span 2"><span>Papiravis</span><select name="printDato"></select><span class="hjaelp">Kun dage med papiravis kan vælges.</span><span class="fejl" data-fejl="printDato"></span></label>
+          <label class="ukendt"><input type="checkbox" name="printUkendt"> Dato ukendt – læg i artikelbanken</label>
+          <label class="felt" style="grid-column: span 2" data-print-dato><span>Papiravis</span><select name="printDato"></select><span class="hjaelp">Kun dage med papiravis kan vælges.</span><span class="fejl" data-fejl="printDato"></span></label>
           <div class="felt"><span>Sideforbrug</span><div id="sideInfo" style="padding-top:8px"></div></div>
         </div>
       </fieldset>
@@ -435,6 +448,17 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
       </div>
     </div>
   </form>
+</dialog>
+
+<!-- Artikelbank -->
+<dialog id="bank" aria-labelledby="bankTitel">
+  <div class="dlg">
+    <div class="dlg-hoved">
+      <div><h2 id="bankTitel">Artikelbank</h2><div class="bank-under" id="bankUnder"></div></div>
+      <button class="knap luk" type="button" data-luk>Luk</button>
+    </div>
+    <div class="dlg-krop" id="bankListe"></div>
+  </div>
 </dialog>
 
 <!-- Indstillinger -->
@@ -631,6 +655,9 @@ function render() {
   $('#startdato').value = view.start;
 
   renderFiltre();
+  const iBank = aktive().filter((h) => PP.erIArtikelbank(h) && passerFilter(h)).length;
+  $('#bankAntal').textContent = iBank ? String(iBank) : '';
+  if ($('#bank').open) renderBank();
 
   $('#gitter').innerHTML = dage.map((d, i) => renderDag(d, i, hs, journalistFilter)).join('');
 
@@ -838,6 +865,39 @@ $('#knapNulstil').addEventListener('click', () => { view.kommuner = []; view.jou
 $('#knapNy').addEventListener('click', () => aabnKort(null));
 $('#knapIndstillinger').addEventListener('click', () => aabnIndstillinger());
 
+/* ============ Artikelbank ============ */
+let fraBank = false;
+function kanalHTML(navn, til, dato, tid) {
+  if (!til) return '';
+  if (!dato) return '<span class="maerke ekstra">' + navn + ': ukendt</span>';
+  return '<span class="maerke">' + navn + ': ' + esc(PP.formatKort(dato)) + (tid ? ' ' + esc(fmtTid(tid)) : '') + '</span>';
+}
+function renderBank() {
+  const hs = aktive().filter((h) => PP.erIArtikelbank(h) && passerFilter(h))
+    .sort((a, b) => (a.leveringDato || '9999').localeCompare(b.leveringDato || '9999') || titel(a).localeCompare(titel(b), 'da'));
+  const filtre = view.kommuner.concat(view.journalister);
+  $('#bankUnder').textContent = hs.length + (hs.length === 1 ? ' historie' : ' historier') +
+    ' med ukendt udgivelsesdato' + (filtre.length ? ' – filtreret på ' + filtre.join(', ') : '');
+  $('#bankListe').innerHTML = hs.length ? hs.map((h) =>
+    '<div class="bank-r"><button type="button" class="h-titel" data-bank-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
+    '<div class="h-meta">' + [esc(jListe(h)), esc(h.kommune || 'Uden kommune'),
+      h.leveringDato ? 'Leveres ' + esc(PP.formatKort(h.leveringDato)) : 'Ingen leveringsdato',
+      fmtOrd(h) ? esc(fmtOrd(h)) : '', statusHTML(h.produktionsstatus)].filter(Boolean).join('<span class="sep">/</span>') + '</div>' +
+    '<div class="bank-kanaler">' + kanalHTML('Online', h.online, h.onlineDato, h.onlineTid) + kanalHTML('Print', h.print, h.printDato) + '</div></div>').join('')
+    : '<p class="bank-tom">Artikelbanken er tom. Sæt flueben i „Dato ukendt“ under online eller print i historiekortet for at lægge en historie her.</p>';
+}
+$('#knapBank').addEventListener('click', () => { renderBank(); $('#bank').showModal(); });
+$('#bankListe').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bank-aabn]');
+  if (!b) return;
+  fraBank = true;
+  $('#bank').close();
+  aabnKort(b.dataset.bankAabn);
+});
+$('#kort').addEventListener('close', () => {
+  if (fraBank) { fraBank = false; renderBank(); $('#bank').showModal(); }
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   const el = document.activeElement;
@@ -926,10 +986,12 @@ function aabnKort(id, forvalg) {
   form.omfangFaktisk.value = v.omfangFaktisk;
   fyldSelect(form.produktionsstatus, PP.PRODUKTIONSSTATUS, v.produktionsstatus);
   form.online.checked = !!v.online;
+  form.onlineUkendt.checked = !!v.online && !v.onlineDato;
   form.onlineDato.value = v.onlineDato;
   form.onlineTid.value = v.onlineTid;
   fyldSelect(form.udgivelsesstatus, PP.UDGIVELSESSTATUS, v.udgivelsesstatus);
   form.print.checked = !!v.print;
+  form.printUkendt.checked = !!v.print && !v.printDato;
   fyldPrintDatoer(v.printDato);
   form.noter.value = v.noter;
   $('#knapSlet').hidden = !h;
@@ -962,6 +1024,8 @@ form.journalister.addEventListener('input', renderJournalistForslag);
 function opdaterKortTilstand() {
   $('#onlineFelter').hidden = !form.online.checked;
   $('#printFelter').hidden = !form.print.checked;
+  $$('[data-online-dato]', form).forEach((el) => { el.hidden = form.onlineUkendt.checked; });
+  $$('[data-print-dato]', form).forEach((el) => { el.hidden = form.printUkendt.checked; });
   // Artikel-id
   const raa = form.artikelId.value;
   const id = PP.udtraekArtikelId(raa);
@@ -1000,14 +1064,18 @@ form.addEventListener('input', (e) => {
   opdaterKortTilstand();
 });
 form.addEventListener('change', (e) => {
-  if (e.target.name === 'print' && form.print.checked && !form.printDato.value) {
+  if (e.target.name === 'printUkendt' && !form.printUkendt.checked && !form.printDato.value) {
+    try { fyldPrintDatoer(PP.naestePrintdag(form.leveringDato.value || view.idag, kal())); } catch (err) { visToast(err.message); }
+  }
+  if (e.target.name === 'onlineUkendt' && !form.onlineUkendt.checked && !form.onlineDato.value) form.onlineDato.value = form.leveringDato.value || view.idag;
+  if (e.target.name === 'print' && form.print.checked && !form.printDato.value && !form.printUkendt.checked) {
     try {
       const forslag = PP.naestePrintdag(form.leveringDato.value || view.idag, kal());
       fyldPrintDatoer(forslag);
     } catch (err) { visToast(err.message); }
   }
   if (e.target.name === 'leveringDato') fyldPrintDatoer(form.printDato.value);
-  if (e.target.name === 'online' && form.online.checked && !form.onlineDato.value) form.onlineDato.value = form.leveringDato.value || view.idag;
+  if (e.target.name === 'online' && form.online.checked && !form.onlineDato.value && !form.onlineUkendt.checked) form.onlineDato.value = form.leveringDato.value || view.idag;
   opdaterKortTilstand();
 });
 $('#artikelBoks').addEventListener('click', (e) => {
@@ -1039,9 +1107,9 @@ form.addEventListener('submit', (e) => {
   const raaId = form.artikelId.value;
   const id = PP.udtraekArtikelId(raaId);
   if (raaId.trim() && !id) { fejl('artikelId', 'Kan ikke finde et artikel-id. Indsæt id\'et eller en URL fra DrPublish eller sn.dk.'); ok = false; }
-  if (form.online.checked && !form.onlineDato.value) { fejl('onlineDato', 'Vælg en udgivelsesdato.'); ok = false; }
-  if (form.print.checked) {
-    if (!form.printDato.value) { fejl('printDato', 'Vælg en papiravis.'); ok = false; }
+  if (form.online.checked && !form.onlineUkendt.checked && !form.onlineDato.value) { fejl('onlineDato', 'Vælg en udgivelsesdato, eller sæt flueben i „Dato ukendt“.'); ok = false; }
+  if (form.print.checked && !form.printUkendt.checked) {
+    if (!form.printDato.value) { fejl('printDato', 'Vælg en papiravis, eller sæt flueben i „Dato ukendt“.'); ok = false; }
     else if (!PP.erPrintdag(form.printDato.value, kal())) { fejl('printDato', 'Der udkommer ingen papiravis denne dag. Vælg en anden dato.'); ok = false; }
   }
   if (!ok) { const f = $('[aria-invalid="true"]', form); if (f) f.focus(); return; }
@@ -1064,11 +1132,11 @@ form.addEventListener('submit', (e) => {
     omfangFaktisk: form.omfangFaktisk.value === '' ? '' : Number(form.omfangFaktisk.value),
     produktionsstatus: form.produktionsstatus.value,
     online: form.online.checked,
-    onlineDato: form.online.checked ? form.onlineDato.value : '',
-    onlineTid: form.online.checked ? form.onlineTid.value : '',
+    onlineDato: form.online.checked && !form.onlineUkendt.checked ? form.onlineDato.value : '',
+    onlineTid: form.online.checked && !form.onlineUkendt.checked ? form.onlineTid.value : '',
     udgivelsesstatus: form.udgivelsesstatus.value,
     print: form.print.checked,
-    printDato: form.print.checked ? form.printDato.value : '',
+    printDato: form.print.checked && !form.printUkendt.checked ? form.printDato.value : '',
     noter: form.noter.value
   }));
   // Nye journalister huskes til filtre og forslag

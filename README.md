@@ -40,6 +40,15 @@ Under **Indstillinger → Udgivelsesdage**:
 
 **Næste papiravis** øverst er første udgivelsesdag efter i dag. Når du sætter flueben i „Skal i papiravisen“ i historiekortet, foreslås første papiravis efter leveringsdatoen. Datovælgeren viser kun dage med papiravis.
 
+## Artikelbank (ukendt udgivelsesdato)
+
+En historie kan skulle online eller i papiravisen uden at have en dato endnu. Sæt flueben i **Dato ukendt – læg i artikelbanken** under Online og/eller Print i historiekortet.
+
+- Historien ligger stadig under **Leverancer** på leveringsdatoen, men den vises ikke under Online eller Print, før den har en dato.
+- Knappen **Artikelbank** øverst viser antallet og åbner listen. Den er sorteret efter leveringsdato og følger de valgte filtre.
+- Klik på en historie for at åbne historiekortet. Fjern fluebenet ved „Dato ukendt“ for at planlægge den. For print foreslås næste papiravis. Når du gemmer, vender du tilbage til artikelbanken.
+- I Excel-filen er en ukendt dato blot et tomt datofelt, hvor Online eller Print står til `ja`.
+
 ## Artikel-id
 
 Feltet **Artikel-id** i historiekortet tager både et rent id og en indsat URL fra DrPublish eller sn.dk. Id'et trækkes ud og gemmes.

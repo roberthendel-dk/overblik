@@ -140,6 +140,22 @@
       lig(PP.artikelLink(PP.STANDARD_LINKS.artikel, '12345678'), 'https://sn.dk/article/12345678');
     });
 
+    // --- Artikelbank ---
+    t('Artikelbank: online eller print uden dato', () => {
+      lig(PP.erIArtikelbank({ online: true, onlineDato: '' }), true);
+      lig(PP.erIArtikelbank({ print: true, printDato: '' }), true);
+      lig(PP.erIArtikelbank({ online: true, onlineDato: '2026-12-14', print: true, printDato: '' }), true);
+      lig(PP.erIArtikelbank({ online: true, onlineDato: '2026-12-14', print: true, printDato: '2026-12-15' }), false);
+      lig(PP.erIArtikelbank({ online: false, print: false }), false, 'hverken online eller print');
+      lig(PP.erIArtikelbank({ print: true, printDato: '', slettet: true }), false, 'slettet');
+    });
+    t('Ukendt udgivelse overlever Excel', () => {
+      const h = PP.nyHistorie({ id: 'b1', arbejdsrubrik: 'Bank', online: true, print: true, opdateret: '2026-12-13T10:00:00Z' });
+      const ud = PP.fraArk(PP.tilArk({ historier: [h], indstillinger: PP.standardIndstillinger() }));
+      lig(PP.erIArtikelbank(ud.historier[0]), true);
+      lig([ud.historier[0].online, ud.historier[0].print, ud.historier[0].onlineDato, ud.historier[0].printDato], [true, true, '', '']);
+    });
+
     // --- Excel og fletning ---
     t('Excel-rækker: frem og tilbage uden tab', () => {
       const ind = PP.standardIndstillinger();

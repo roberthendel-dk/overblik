@@ -322,6 +322,12 @@
     return { ord: isNaN(e) ? 0 : e, faktisk: false };
   }
 
+  /** Skal udgives online eller i papiravisen, men datoen er ukendt (artikelbank) */
+  function erIArtikelbank(h) {
+    if (!h || h.slettet) return false;
+    return (!!h.online && !h.onlineDato) || (!!h.print && !h.printDato);
+  }
+
   /** Fletter to datasæt: nyeste version af hver historie vinder; indstillinger som helhed */
   function flet(a, b) {
     const map = new Map();
@@ -435,7 +441,7 @@
     sideforbrug, fmtSider,
     STANDARD_LINKS, udtraekArtikelId, artikelLink,
     KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS,
-    nytId, standardIndstillinger, nyHistorie, ordtal, flet,
+    nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank,
     KOLONNER, tilArk, fraArk
   };
 
