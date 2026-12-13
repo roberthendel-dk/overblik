@@ -1,0 +1,112 @@
+# Produktionsplan
+
+Rullende firedagesoverblik over leverancer, online og print for Faxe, Næstved, Slagelse, Sorø og Vordingborg.
+Statiske filer uden build-trin, så værktøjet kan ligge på GitHub Pages eller på webhotellet.
+
+## Filer
+
+| Fil | Indhold |
+|---|---|
+| `index.html` | Selve værktøjet |
+| `kerne.js` | Datoer, udgivelseskalender, artikel-id, Excel-rækker og fletning (ingen DOM) |
+| `test.html` | Åbn i browseren for at køre de automatiske tests |
+| `tests.js` | Testene, der køres af `test.html` |
+
+Alle fire filer skal ligge i samme mappe, f.eks. `tools.roberthendel.dk/produktionsplan/`.
+`index.html` indlæser den fælles navigation med `<script src="/nav/nav.js" defer></script>`.
+Husk at tilføje værktøjet til listen i `nav.js`.
+
+## Sådan bruges overblikket
+
+- Forsiden viser fire sammenhængende dage. Standard er i dag og de tre næste dage.
+- **‹ ›** bladrer én dag, **« »** fire dage, **I dag** går tilbage til dags dato (knappen er blå, når du er væk fra i dag). Datofeltet vælger en startdato.
+- Tastatur: ← → én dag, Shift + ← → fire dage, T i dag.
+- Filtrér på kommune (klik på en eller flere) og journalist. Startdato og filtre står i adressen, så en visning kan deles som link.
+- Klik på en sektionsoverskrift for at folde den sammen. Det huskes i browseren.
+- Klik på en historie for at åbne historiekortet.
+- **Print** viser historierne pr. kommune med sideforbrug, sidemål og manglende eller overskydende stof. De små sider er en ombrydningsdummy: fyldte sider er stof, røde tomme sider mangler stof, stiplede sider er stof ud over målet. Når der er filtreret på journalist, vises sidemål ikke, fordi tallene så kun dækker en del af stoffet.
+- Siden skifter selv til ny dato ved midnat (dansk tid), hvis den viste i dag.
+
+## Udgivelsesdage og dage uden papiravis
+
+Under **Indstillinger → Udgivelsesdage**:
+
+- Slå ugedage til og fra. Standard er mandag–lørdag.
+- Tilføj datoer uden papiravis med en note, f.eks. „2. juledag“. De behandles som søndage: printsektionen skjules, der beregnes ingen sidemål, og der vises ingen advarsler.
+- Tilføj ekstra udgivelsesdatoer, f.eks. en søndag med særudgave. De går forud for alt andet.
+- **Foreslå danske helligdage** beregner årets helligdage (også de påskeafhængige). Du vælger selv, hvilke der tilføjes. Grundlovsdag, juleaften og nytårsaften er med som forslag, men ikke valgt på forhånd.
+
+Ændringer slår straks igennem. Hvis en dag mister sin papiravis, mens der allerede er planlagt historier til print, bliver de ikke flyttet. De vises i en rød boks på dagen med knappen **Flyt til [næste papiravis]**.
+
+**Næste papiravis** øverst er første udgivelsesdag efter i dag. Når du sætter flueben i „Skal i papiravisen“ i historiekortet, foreslås første papiravis efter leveringsdatoen. Datovælgeren viser kun dage med papiravis.
+
+## Artikel-id
+
+Feltet **Artikel-id** i historiekortet tager både et rent id og en indsat URL fra DrPublish eller sn.dk. Id'et trækkes ud og gemmes.
+
+- Historiekortet får knapperne *Rediger i DrPublish*, *Se artikel på sn.dk* og *Kopiér id*.
+- I overblikket vises to små ikoner på historien. *Se artikel* er nedtonet, indtil udgivelsesstatus er „Udgivet“.
+- Hvis id'et allerede bruges af en anden historie, får du en advarsel og skal klikke **Gem alligevel**.
+- **Find artikel** øverst åbner historien ud fra et id eller en URL.
+- Adresseskabelonerne kan ændres under **Indstillinger → Artikellinks**.
+
+## Data og lagring
+
+Data gemmes altid i browseren (localStorage). Det virker uden internet, men kun i den browser.
+
+### Excel-fil på Dropbox (deles af redaktionen)
+
+1. Gå til <https://www.dropbox.com/developers/apps> og vælg **Create app**.
+2. Vælg **Scoped access** og **App folder**. Giv appen et navn, f.eks. `Produktionsplan`.
+3. Under **Permissions**: sæt flueben i `files.metadata.read`, `files.content.read` og `files.content.write`, og klik **Submit**.
+4. Under **Settings → OAuth 2 → Redirect URIs**: tilføj den præcise adresse til værktøjet, f.eks.
+   `https://tools.roberthendel.dk/produktionsplan/` og testadressen `https://roberthendel-dk.github.io/produktionsplan/`.
+   Under **Allow public clients (Implicit Grant & PKCE)** skal der stå **Allow**.
+5. Kopiér **App key**.
+6. I værktøjet: **Indstillinger → Data og lagring**, indsæt app-nøglen og klik **Forbind til Dropbox**.
+
+Filen hedder som standard `/produktionsplan.xlsx` i appens mappe (`Apps/Produktionsplan/`). Hver bruger forbinder med den Dropbox-konto, filen ligger på.
+
+Ændringer gemmes til Dropbox to sekunder efter. Planen henter andres ændringer hvert minut, og når fanen bliver aktiv igen. Har to personer ændret samtidig, flettes filerne: Den nyeste version af hver historie vinder. Indstillingerne flettes som én helhed. Kan Dropbox ikke nås, er data stadig gemt i browseren, og de synkroniseres næste gang.
+
+Ingen app-hemmelighed ligger i koden. Login bruger PKCE, og adgangen fornyes automatisk.
+
+### Lokal Excel-fil
+
+- **Eksportér til Excel** henter hele planen som `.xlsx`.
+- **Importér Excel-fil** fletter en fil ind. Den nyeste version af hver historie vinder.
+- **Erstat alt med Excel-fil** udskifter planen i browseren med filens indhold.
+
+Excel-biblioteket (SheetJS) hentes fra cdn.jsdelivr.net, første gang der bruges Excel.
+
+### Excel-filens opbygning
+
+- **Historier**: én række pr. historie. Datoer skrives som `ÅÅÅÅ-MM-DD`. Datoer, som Excel har lavet om til rigtige datoer, eller som er skrevet `dd-mm-åååå`, læses også. Journalister adskilles med semikolon. Slettede historier står med `Slettet = ja`, så sletningen også når de andre.
+- **Printkalender**: datoer uden papiravis og ekstra udgivelser med note.
+- **Indstillinger**: ugedage, sidemål, ord pr. side, journalister, kommuner og links som JSON.
+
+Rediger helst ikke kolonnen `Id`. Den binder rækken sammen med historien.
+
+## Sidemål og ord pr. side
+
+Under **Indstillinger → Sidemål**: ord pr. side (standard 850, svarende til en side med billede) og sidemål pr. kommune pr. ugedag.
+
+## Datamodel
+
+Hver historie har: `id`, `arbejdsrubrik`, `rubrik`, `journalister` (liste), `kommune`, `artikelId`,
+`leveringDato`, `leveringTid`, `omfangForventet`, `omfangFaktisk` (ord), `produktionsstatus`,
+`online`, `onlineDato`, `onlineTid`, `udgivelsesstatus`, `print`, `printDato`, `noter`, `opdateret`, `slettet`.
+
+Sideforbruget bruger det faktiske ordtal, hvis det er udfyldt, ellers det forventede.
+
+Alle datoer er kalenderdatoer i dansk tid og gemmes som `ÅÅÅÅ-MM-DD`. Al regning med datoer sker i `kerne.js`. Om der udkommer en papiravis, afgøres kun af `erPrintdag()`.
+
+## Tests
+
+Åbn `test.html` i browseren. Testene dækker årsskiftet 2026/27, juledagene, ekstra udgivelser, uge- og månedsskifte, skudår, sommertid, bladring, „i dag“ omkring midnat, helligdage, sideforbrug, artikel-id og Excel-rækker.
+
+Testene kan også køres i Node:
+
+```
+node -e "const r=require('./tests.js').koer(require('./kerne.js'));console.log(r.filter(x=>x.ok).length+'/'+r.length)"
+```

@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Produktionsplan</title>
+<meta name="description" content="Rullende firedagesoverblik over leverancer, online og print">
+<style>
+:root {
+  --papir: #f6f6f3;
+  --flade: #ffffff;
+  --blaek: #1a1c1e;
+  --grafit: #5a5f64;
+  --linje: #d6d7d2;
+  --linje-svag: #e7e7e3;
+  --blaa: #1f4e8c;
+  --blaa-lys: #e6edf7;
+  --roed: #a8261e;
+  --roed-lys: #f8e9e7;
+  --groen: #2f6b3f;
+  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r: 3px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--papir); color: var(--blaek);
+  font: 14px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--blaa); }
+:focus-visible { outline: 2px solid var(--blaa); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Hoved ---------- */
+.hoved {
+  display: flex; align-items: baseline; gap: 24px; flex-wrap: wrap;
+  padding: 18px 24px 12px; border-bottom: 2px solid var(--blaek); background: var(--flade);
+}
+.hoved h1 { font: 700 26px/1 var(--serif); margin: 0; letter-spacing: -0.01em; }
+.hoved .under { color: var(--grafit); font-size: 13px; }
+.naeste { font-family: var(--serif); font-size: 15px; }
+.naeste strong { font-weight: 700; }
+.hoved .hoejre { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sync { font-size: 12px; color: var(--grafit); display: inline-flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--linje); }
+.sync[data-tilstand="ok"]::before { background: var(--groen); }
+.sync[data-tilstand="arbejder"]::before { background: var(--blaa); }
+.sync[data-tilstand="fejl"]::before { background: var(--roed); }
+.sync[data-tilstand="fejl"] { color: var(--roed); }
+
+.knap {
+  border: 1px solid var(--linje); background: var(--flade); border-radius: var(--r);
+  padding: 6px 12px; min-height: 34px; cursor: pointer; white-space: nowrap;
+}
+.knap:hover { border-color: var(--grafit); }
+.knap.primaer { background: var(--blaek); color: #fff; border-color: var(--blaek); }
+.knap.primaer:hover { background: #33363a; }
+.knap.fare { color: var(--roed); }
+.knap[disabled] { opacity: .45; cursor: not-allowed; }
+.knap.lille { padding: 3px 8px; min-height: 28px; font-size: 13px; }
+
+/* ---------- Værktøjslinje ---------- */
+.linje {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 10px 24px; border-bottom: 1px solid var(--linje); background: var(--flade);
+  position: sticky; top: 0; z-index: 5;
+}
+.blad { display: flex; align-items: center; gap: 2px; }
+.blad .knap { min-width: 36px; padding: 6px 9px; }
+.blad .idag[aria-pressed="false"] { background: var(--blaa); color: #fff; border-color: var(--blaa); }
+.blad input[type=date] { border: 1px solid var(--linje); border-radius: var(--r); padding: 5px 8px; min-height: 34px; margin-left: 8px; background: var(--flade); }
+.filtre { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.filtre .lbl { color: var(--grafit); font-size: 13px; margin-right: 2px; }
+.chip {
+  border: 1px solid var(--linje); background: var(--flade); border-radius: 999px;
+  padding: 3px 11px; min-height: 30px; cursor: pointer; font-size: 13px;
+}
+.chip[aria-pressed="true"] { background: var(--blaek); color: #fff; border-color: var(--blaek); }
+.vaelg { position: relative; }
+.vaelg > summary { list-style: none; cursor: pointer; }
+.vaelg > summary::-webkit-details-marker { display: none; }
+.vaelg .pop {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 220px; max-height: 320px; overflow: auto;
+  background: var(--flade); border: 1px solid var(--linje); border-radius: var(--r); padding: 6px;
+  box-shadow: 0 8px 24px rgba(26,28,30,.12);
+}
+.vaelg label { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--r); cursor: pointer; }
+.vaelg label:hover { background: var(--papir); }
+.find { margin-left: auto; display: flex; gap: 6px; align-items: center; position: relative; }
+.find input { border: 1px solid var(--linje); border-radius: var(--r); padding: 5px 10px; min-height: 34px; width: 220px; background: var(--flade); }
+.find .svar { position: absolute; top: calc(100% + 4px); right: 0; background: var(--flade); border: 1px solid var(--linje); border-radius: var(--r); padding: 10px 12px; width: 300px; z-index: 20; box-shadow: 0 8px 24px rgba(26,28,30,.12); font-size: 13px; }
+
+/* ---------- Firedagesgitter ---------- */
+.gitter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: calc(100vh - 140px); }
+.dag { border-right: 1px solid var(--linje); background: var(--papir); min-width: 0; }
+.dag:last-child { border-right: 0; }
+.dag-hoved { padding: 14px 18px 12px; border-bottom: 1px solid var(--linje); border-top: 3px solid transparent; background: var(--flade); }
+.dag.idag .dag-hoved { border-top-color: var(--blaa); }
+.dag-navn { font: 700 21px/1.15 var(--serif); margin: 0; }
+.dag.idag .dag-navn { color: var(--blaa); }
+.dag-dato { color: var(--grafit); font-size: 13px; margin-top: 2px; }
+.dag-maerker { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; min-height: 22px; }
+.maerke { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--linje); color: var(--grafit); background: var(--flade); }
+.maerke.mangler { border-color: var(--roed); color: var(--roed); background: var(--roed-lys); }
+.maerke.ekstra { border-color: var(--blaa); color: var(--blaa); background: var(--blaa-lys); }
+
+.sektion { border-bottom: 1px solid var(--linje); }
+.sek-knap {
+  width: 100%; display: flex; align-items: baseline; gap: 8px; text-align: left;
+  border: 0; background: none; padding: 10px 18px; cursor: pointer; min-height: 44px;
+}
+.sek-knap:hover { background: rgba(26,28,30,.03); }
+.sek-knap .pil { width: 10px; color: var(--grafit); transition: transform .15s; display: inline-block; }
+.sek-knap[aria-expanded="false"] .pil { transform: rotate(-90deg); }
+.sek-titel { font: 700 15px/1.2 var(--serif); }
+.sek-antal { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--grafit); font-size: 13px; }
+.sek-krop { padding: 0 10px 12px; }
+.sek-krop[hidden] { display: none; }
+.tom { color: var(--grafit); font-size: 13px; padding: 2px 8px 4px; font-style: italic; }
+.ingen-print { color: var(--grafit); font-size: 13px; padding: 12px 18px; font-family: var(--serif); font-style: italic; border-bottom: 1px solid var(--linje); }
+
+/* Historie-rækker */
+.h {
+  position: relative; display: grid; grid-template-columns: 44px 1fr auto; gap: 2px 8px;
+  padding: 7px 8px; border-radius: var(--r); cursor: pointer;
+}
+.h:hover { background: var(--flade); box-shadow: inset 0 0 0 1px var(--linje); }
+.h + .h { border-top: 1px solid var(--linje-svag); }
+.h:hover + .h { border-top-color: transparent; }
+.h-tid { font-variant-numeric: tabular-nums; color: var(--grafit); font-size: 13px; padding-top: 1px; }
+.h-titel {
+  grid-column: 2; border: 0; background: none; padding: 0; text-align: left; cursor: pointer;
+  font-weight: 600; line-height: 1.3; overflow-wrap: anywhere;
+}
+.h-meta { grid-column: 2; color: var(--grafit); font-size: 12.5px; overflow-wrap: anywhere; }
+.h-meta .sep { color: var(--linje); margin: 0 4px; }
+.h-links { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: 2px; align-self: start; }
+.ikon {
+  width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: var(--r);
+  color: var(--grafit); text-decoration: none; border: 1px solid transparent;
+}
+.ikon:hover { color: var(--blaa); border-color: var(--linje); background: var(--flade); }
+.ikon[aria-disabled="true"] { opacity: .35; cursor: default; }
+.ikon[aria-disabled="true"]:hover { color: var(--grafit); border-color: transparent; background: none; }
+.ikon svg { width: 15px; height: 15px; }
+
+.status { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.status::before { content: ""; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 1px; }
+.status[data-niveau="1"]::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.status[data-niveau="2"]::before { background: currentColor; }
+.status[data-niveau="2"] { color: var(--blaek); }
+.status.udgivet { color: var(--blaa); }
+.status.udskudt { color: var(--roed); }
+
+/* Print pr. kommune med ombrydningsdummy */
+.kommune { padding: 8px 8px 10px; }
+.kommune + .kommune { border-top: 1px solid var(--linje); }
+.kom-hoved { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.kom-navn { font-weight: 700; }
+.kom-tal { margin-left: auto; font-size: 12.5px; color: var(--grafit); font-variant-numeric: tabular-nums; }
+.kom-diff { font-size: 12.5px; font-weight: 600; }
+.kom-diff.mangler { color: var(--roed); }
+.kom-diff.over { color: var(--grafit); }
+.kom-diff.ok { color: var(--groen); }
+.dummy { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0 4px; }
+.side {
+  width: 15px; height: 20px; border: 1.5px solid var(--blaek); border-radius: 1px; position: relative; overflow: hidden; background: var(--flade);
+}
+.side i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--blaek); }
+.side.over { border-style: dashed; border-color: var(--grafit); }
+.side.over i { background: var(--grafit); }
+.side.tomt-maal { border-color: var(--roed); }
+.kommune .h { padding-left: 4px; padding-right: 4px; grid-template-columns: 1fr auto; }
+.kommune .h-titel, .kommune .h-meta { grid-column: 1; }
+.kommune .h-links { grid-column: 2; }
+
+.fejlplaceret { margin: 10px 12px 12px; border: 1px solid var(--roed); background: var(--roed-lys); border-radius: var(--r); padding: 10px 12px; }
+.fejlplaceret h4 { margin: 0 0 6px; font-size: 13px; color: var(--roed); }
+.fejlplaceret .r { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 4px 0; }
+
+/* Tom tilstand */
+.velkommen { max-width: 560px; margin: 48px auto; padding: 0 24px; }
+.velkommen h2 { font: 700 24px/1.2 var(--serif); margin: 0 0 8px; }
+.velkommen p { color: var(--grafit); margin: 0 0 16px; }
+.velkommen .knapper { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Mobilfaner */
+.faner { display: none; }
+
+/* ---------- Dialoger ---------- */
+dialog {
+  border: 0; padding: 0; border-radius: 6px; width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 32px);
+  background: var(--flade); color: var(--blaek); box-shadow: 0 24px 60px rgba(26,28,30,.28);
+}
+dialog::backdrop { background: rgba(26,28,30,.42); }
+.dlg { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.dlg-hoved { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--linje); }
+.dlg-hoved h2 { font: 700 20px/1.2 var(--serif); margin: 0; }
+.dlg-hoved .luk { margin-left: auto; }
+.dlg-krop { padding: 16px 20px; overflow: auto; }
+.dlg-fod { display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--linje); flex-wrap: wrap; }
+.dlg-fod .hoejre { margin-left: auto; display: flex; gap: 8px; }
+fieldset { border: 0; border-top: 1px solid var(--linje); margin: 0; padding: 14px 0 4px; }
+fieldset:first-of-type { border-top: 0; padding-top: 0; }
+legend { float: left; width: 100%; font: 700 15px/1 var(--serif); padding: 0 0 8px; display: flex; gap: 10px; align-items: center; }
+legend + * { clear: both; }
+.felter { clear: both; }
+a.knap { text-decoration: none; display: inline-flex; align-items: center; }
+legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.felter { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; margin-top: 8px; }
+.felt { display: flex; flex-direction: column; gap: 4px; }
+.felt.bred { grid-column: 1 / -1; }
+.felt > span { font-size: 12.5px; color: var(--grafit); }
+.felt input, .felt select, .felt textarea {
+  border: 1px solid var(--linje); border-radius: var(--r); padding: 7px 9px; background: var(--flade); min-height: 36px; width: 100%;
+}
+.felt textarea { min-height: 70px; resize: vertical; }
+.felt .hjaelp { font-size: 12px; color: var(--grafit); }
+.felt .fejl { font-size: 12px; color: var(--roed); }
+.felt input[aria-invalid="true"], .felt select[aria-invalid="true"] { border-color: var(--roed); }
+.forslag { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.forslag .chip { min-height: 26px; padding: 1px 9px; font-size: 12px; }
+.artikel-knapper { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.advarsel { border: 1px solid var(--roed); background: var(--roed-lys); color: var(--roed); border-radius: var(--r); padding: 8px 10px; font-size: 13px; margin-top: 6px; }
+.advarsel .knap { margin-left: 6px; }
+[hidden] { display: none !important; }
+
+/* Indstillinger */
+.ind { display: grid; grid-template-columns: 170px 1fr; min-height: 420px; }
+.ind-nav { border-right: 1px solid var(--linje); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.ind-nav button { border: 0; background: none; text-align: left; padding: 8px 10px; border-radius: var(--r); cursor: pointer; min-height: 38px; }
+.ind-nav button[aria-selected="true"] { background: var(--papir); font-weight: 600; box-shadow: inset 3px 0 0 var(--blaa); }
+.ind-panel { padding: 16px 20px; overflow: auto; }
+.ind-panel h3 { font: 700 16px/1.2 var(--serif); margin: 0 0 6px; }
+.ind-panel h3:not(:first-child) { margin-top: 22px; }
+.ind-panel p { color: var(--grafit); margin: 0 0 10px; font-size: 13px; max-width: 62ch; }
+.ugedage { display: flex; gap: 6px; flex-wrap: wrap; }
+.ugedage label { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--linje); border-radius: var(--r); padding: 6px 10px; cursor: pointer; min-height: 36px; }
+.liste { border: 1px solid var(--linje); border-radius: var(--r); }
+.liste .r { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
+.liste .r + .r { border-top: 1px solid var(--linje-svag); }
+.liste .r .d { font-variant-numeric: tabular-nums; min-width: 150px; }
+.liste .r .n { color: var(--grafit); flex: 1; }
+.liste .tom { padding: 8px 10px; }
+.tilfoej { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.tilfoej input { border: 1px solid var(--linje); border-radius: var(--r); padding: 6px 9px; min-height: 34px; }
+table.maal { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.maal th, table.maal td { padding: 4px 6px; text-align: center; }
+table.maal th { font-weight: 600; font-size: 12.5px; color: var(--grafit); }
+table.maal th:first-child, table.maal td:first-child { text-align: left; color: var(--blaek); }
+table.maal input { width: 52px; border: 1px solid var(--linje); border-radius: var(--r); padding: 4px; text-align: center; }
+table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--blaek); color: #fff;
+  padding: 10px 16px; border-radius: var(--r); z-index: 100; font-size: 13px; max-width: calc(100vw - 32px);
+}
+.fod { padding: 14px 24px; color: var(--grafit); font-size: 12px; border-top: 1px solid var(--linje); display: flex; gap: 16px; flex-wrap: wrap; }
+
+/* ---------- Responsiv ---------- */
+@media (max-width: 1199px) {
+  .gitter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dag:nth-child(2n) { border-right: 0; }
+  .dag:nth-child(-n+2) { border-bottom: 2px solid var(--linje); }
+  .find { margin-left: 0; }
+}
+@media (max-width: 699px) {
+  .hoved { padding: 14px 14px 10px; gap: 8px 16px; }
+  .hoved .hoejre { margin-left: 0; width: 100%; }
+  .linje { padding: 8px 14px; gap: 10px; position: static; }
+  .find { width: 100%; }
+  .find input { flex: 1; width: auto; }
+  .faner { display: grid; grid-template-columns: repeat(4, 1fr); position: sticky; top: 0; z-index: 5; background: var(--flade); border-bottom: 1px solid var(--linje); }
+  .faner button { border: 0; background: none; padding: 8px 4px; min-height: 48px; cursor: pointer; font-size: 12.5px; border-bottom: 3px solid transparent; line-height: 1.2; }
+  .faner button[aria-selected="true"] { border-bottom-color: var(--blaek); font-weight: 700; }
+  .faner button small { display: block; color: var(--grafit); font-weight: 400; }
+  .gitter { grid-template-columns: 1fr; min-height: 0; }
+  .dag { border: 0 !important; display: none; }
+  .dag.vist { display: block; }
+  .ind { grid-template-columns: 1fr; }
+  .ind-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--linje); }
+  .ind-nav button { white-space: nowrap; }
+  dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; margin: 0; }
+  .dlg { max-height: 100dvh; height: 100dvh; }
+  .dlg-krop { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media print {
+  .linje, .hoved .hoejre, .h-links, .fod, .faner { display: none !important; }
+  .gitter { grid-template-columns: repeat(4, 1fr); }
+  .dag { display: block !important; }
+}
+</style>
+</head>
+<body>
+<header class="hoved">
+  <div>
+    <h1>Produktionsplan</h1>
+    <div class="under">Leverancer, online og print – fire dage ad gangen</div>
+  </div>
+  <div class="naeste" id="naeste"></div>
+  <div class="hoejre">
+    <span class="sync" id="sync" data-tilstand="lokal" role="status" aria-live="polite">Gemt i browseren</span>
+    <button class="knap" id="knapIndstillinger" type="button">Indstillinger</button>
+    <button class="knap primaer" id="knapNy" type="button">Ny historie</button>
+  </div>
+</header>
+
+<nav class="linje" aria-label="Datoer og filtre">
+  <div class="blad" role="group" aria-label="Bladr i dage">
+    <button class="knap" type="button" data-bladr="-4" title="Fire dage tilbage (Shift + venstre pil)" aria-label="Fire dage tilbage">«</button>
+    <button class="knap" type="button" data-bladr="-1" title="Én dag tilbage (venstre pil)" aria-label="Én dag tilbage">‹</button>
+    <button class="knap idag" type="button" id="knapIDag" title="Gå til i dag (T)">I dag</button>
+    <button class="knap" type="button" data-bladr="1" title="Én dag frem (højre pil)" aria-label="Én dag frem">›</button>
+    <button class="knap" type="button" data-bladr="4" title="Fire dage frem (Shift + højre pil)" aria-label="Fire dage frem">»</button>
+    <label class="sr" for="startdato">Startdato</label>
+    <input type="date" id="startdato">
+  </div>
+  <div class="filtre" role="group" aria-label="Kommune">
+    <span class="lbl">Kommune</span>
+    <span id="kommuneChips" class="filtre"></span>
+  </div>
+  <div class="filtre">
+    <details class="vaelg" id="journalistVaelg">
+      <summary class="knap" id="journalistSummary">Alle journalister</summary>
+      <div class="pop" id="journalistPop" role="group" aria-label="Journalister"></div>
+    </details>
+    <button class="knap lille" type="button" id="knapNulstil" hidden>Nulstil filtre</button>
+  </div>
+  <form class="find" id="findForm" role="search">
+    <label class="sr" for="findInput">Find artikel</label>
+    <input id="findInput" type="search" placeholder="Find artikel: id eller URL" autocomplete="off">
+    <div class="svar" id="findSvar" hidden></div>
+  </form>
+</nav>
+
+<div class="faner" id="faner" role="tablist" aria-label="Vælg dag"></div>
+<main id="hovedindhold">
+  <div class="gitter" id="gitter"></div>
+</main>
+<footer class="fod">
+  <span>Udviklet af RH · Version 1.0</span>
+  <span>Tastatur: ← → én dag · Shift + ← → fire dage · T i dag</span>
+</footer>
+
+<!-- Historiekort -->
+<dialog id="kort" aria-labelledby="kortTitel">
+  <form class="dlg" id="kortForm" novalidate>
+    <div class="dlg-hoved">
+      <h2 id="kortTitel">Ny historie</h2>
+      <button class="knap luk" type="button" data-luk>Luk</button>
+    </div>
+    <div class="dlg-krop">
+      <fieldset>
+        <legend>Historien</legend>
+        <div class="felter">
+          <label class="felt bred"><span>Arbejdsrubrik</span><input name="arbejdsrubrik" required autocomplete="off"><span class="fejl" data-fejl="arbejdsrubrik"></span></label>
+          <label class="felt bred"><span>Rubrik (når den kendes)</span><input name="rubrik" autocomplete="off"></label>
+          <div class="felt bred">
+            <label class="felt"><span>Journalist eller journalister (adskil med komma)</span><input name="journalister" autocomplete="off" list="journalistListe"></label>
+            <div class="forslag" id="journalistForslag"></div>
+          </div>
+          <label class="felt"><span>Kommune</span><select name="kommune"></select></label>
+          <div class="felt">
+            <label class="felt"><span>Artikel-id</span><input name="artikelId" autocomplete="off" placeholder="Id eller URL fra DrPublish/sn.dk"></label>
+            <span class="fejl" data-fejl="artikelId"></span>
+          </div>
+          <div class="felt bred" id="artikelBoks" hidden>
+            <div class="artikel-knapper">
+              <a class="knap lille" id="lnkRediger" target="_blank" rel="noopener noreferrer">Rediger i DrPublish</a>
+              <a class="knap lille" id="lnkArtikel" target="_blank" rel="noopener noreferrer">Se artikel på sn.dk</a>
+              <button class="knap lille" type="button" id="knapKopier">Kopiér id</button>
+            </div>
+            <div class="advarsel" id="dubletAdvarsel" hidden></div>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Levering</legend>
+        <div class="felter">
+          <label class="felt"><span>Leveringsdato</span><input type="date" name="leveringDato"></label>
+          <label class="felt"><span>Forventet færdig kl.</span><input type="time" name="leveringTid"></label>
+          <label class="felt"><span>Forventet ordtal</span><input type="number" min="0" step="10" name="omfangForventet" inputmode="numeric"></label>
+          <label class="felt"><span>Faktisk ordtal</span><input type="number" min="0" step="1" name="omfangFaktisk" inputmode="numeric"></label>
+          <label class="felt"><span>Produktionsstatus</span><select name="produktionsstatus"></select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Online <label><input type="checkbox" name="online"> Skal udgives online</label></legend>
+        <div class="felter" id="onlineFelter">
+          <label class="felt"><span>Udgivelsesdato</span><input type="date" name="onlineDato"><span class="fejl" data-fejl="onlineDato"></span></label>
+          <label class="felt"><span>Planlagt kl.</span><input type="time" name="onlineTid"></label>
+          <label class="felt"><span>Udgivelsesstatus</span><select name="udgivelsesstatus"></select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Print <label><input type="checkbox" name="print"> Skal i papiravisen</label></legend>
+        <div class="felter" id="printFelter">
+          <label class="felt" style="grid-column: span 2"><span>Papiravis</span><select name="printDato"></select><span class="hjaelp">Kun dage med papiravis kan vælges.</span><span class="fejl" data-fejl="printDato"></span></label>
+          <div class="felt"><span>Sideforbrug</span><div id="sideInfo" style="padding-top:8px"></div></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Noter</legend>
+        <label class="felt bred"><span class="sr">Noter</span><textarea name="noter"></textarea></label>
+      </fieldset>
+      <datalist id="journalistListe"></datalist>
+    </div>
+    <div class="dlg-fod">
+      <button class="knap fare" type="button" id="knapSlet">Slet historie</button>
+      <div class="hoejre">
+        <button class="knap" type="button" data-luk>Annuller</button>
+        <button class="knap primaer" type="submit" id="knapGem">Gem</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- Indstillinger -->
+<dialog id="indstillinger" aria-labelledby="indTitel">
+  <div class="dlg">
+    <div class="dlg-hoved">
+      <h2 id="indTitel">Indstillinger</h2>
+      <button class="knap luk" type="button" data-luk>Luk</button>
+    </div>
+    <div class="ind" style="flex:1; min-height:0;">
+      <div class="ind-nav" role="tablist" id="indNav"></div>
+      <div class="ind-panel" id="indPanel" role="tabpanel"></div>
+    </div>
+  </div>
+</dialog>
+
+<input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="kerne.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* ============ Opsætning ============ */
+const LS_DATA = 'produktionsplan.data.v1';
+const LS_UI = 'produktionsplan.ui.v1';
+const LS_DBX = 'produktionsplan.dropbox.v1';
+const SHEETJS = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nu = () => new Date().toISOString();
+
+function hent(key, std) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : std; } catch (e) { return std; }
+}
+function gemLS(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch (e) { return false; }
+}
+
+/* ============ Data ============ */
+let data = normaliserData(hent(LS_DATA, null));
+let ui = Object.assign({ foldet: {} }, hent(LS_UI, {}));
+
+function normaliserData(d) {
+  const std = { historier: [], indstillinger: PP.standardIndstillinger() };
+  if (!d || typeof d !== 'object') return std;
+  const ind = Object.assign(PP.standardIndstillinger(), d.indstillinger || {});
+  ind.kalender = Object.assign(PP.standardKalender(), ind.kalender || {});
+  ind.links = Object.assign({}, PP.STANDARD_LINKS, ind.links || {});
+  ind.kommuner = (ind.kommuner && ind.kommuner.length) ? ind.kommuner : PP.KOMMUNER.slice();
+  ind.kommuner.forEach((k) => { if (!ind.sidemaal[k]) ind.sidemaal[k] = [0, 3, 3, 3, 3, 3, 4]; });
+  return { historier: (d.historier || []).map((h) => PP.nyHistorie(h)), indstillinger: ind };
+}
+
+const ind = () => data.indstillinger;
+const kal = () => data.indstillinger.kalender;
+const aktive = () => data.historier.filter((h) => !h.slettet);
+
+function gem(udenSync) {
+  if (!gemLS(LS_DATA, data)) visToast('Kunne ikke gemme i browseren – lageret er fuldt.');
+  render();
+  if (!udenSync) Dropbox.planlaegGem();
+}
+function opdaterIndstillinger(fn) {
+  fn(data.indstillinger);
+  data.indstillinger.opdateret = nu();
+  gem();
+}
+function gemHistorie(h) {
+  h.opdateret = nu();
+  const i = data.historier.findIndex((x) => x.id === h.id);
+  if (i >= 0) data.historier[i] = h; else data.historier.push(h);
+  gem();
+}
+
+/* ============ Visning og URL ============ */
+const view = { idag: PP.iDag(), start: PP.iDag(), kommuner: [], journalister: [], mobilDag: 0 };
+
+function laesURL() {
+  const p = new URLSearchParams(location.search);
+  const fra = p.get('fra');
+  view.start = PP.erGyldigDato(fra) ? fra : view.idag;
+  view.kommuner = (p.get('kommune') || '').split(',').map((s) => s.trim()).filter(Boolean);
+  view.journalister = (p.get('journalist') || '').split(',').map((s) => s.trim()).filter(Boolean);
+}
+function skrivURL() {
+  const p = new URLSearchParams(location.search);
+  ['fra', 'kommune', 'journalist', 'code', 'state'].forEach((k) => p.delete(k));
+  if (view.start !== view.idag) p.set('fra', view.start);
+  if (view.kommuner.length) p.set('kommune', view.kommuner.join(','));
+  if (view.journalister.length) p.set('journalist', view.journalister.join(','));
+  const q = p.toString();
+  history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+}
+function saetStart(d) {
+  if (!PP.erGyldigDato(d)) return;
+  view.start = d;
+  view.mobilDag = Math.max(0, Math.min(3, PP.forskelDage(d, view.idag)));
+  skrivURL();
+  render();
+}
+function bladr(n) {
+  if (erMobil() && Math.abs(n) === 1) {
+    const ny = view.mobilDag + n;
+    if (ny >= 0 && ny <= 3) { view.mobilDag = ny; render(); return; }
+  }
+  view.start = PP.plusDage(view.start, n);
+  skrivURL();
+  render();
+}
+const erMobil = () => window.matchMedia('(max-width: 699px)').matches;
+
+function passerFilter(h) {
+  if (view.kommuner.length && !view.kommuner.includes(h.kommune)) return false;
+  if (view.journalister.length && !(h.journalister || []).some((j) => view.journalister.includes(j))) return false;
+  return true;
+}
+
+/* ============ Hjælpere til visning ============ */
+const fmtTid = (t) => (t ? t.replace(':', '.') : '');
+const jListe = (h) => (h.journalister && h.journalister.length ? h.journalister.join(', ') : 'Ingen journalist');
+const titel = (h) => h.arbejdsrubrik || h.rubrik || 'Uden rubrik';
+const fmtOrd = (h) => {
+  const o = PP.ordtal(h);
+  if (!o.ord) return '';
+  return (o.faktisk ? '' : 'ca. ') + o.ord.toLocaleString('da-DK') + ' ord';
+};
+function statusHTML(s) {
+  const lav = ['Idé', 'Planlagt'], mid = ['I gang', 'Leveret'];
+  const niveau = lav.includes(s) ? 0 : mid.includes(s) ? 1 : 2;
+  return '<span class="status" data-niveau="' + niveau + '">' + esc(s) + '</span>';
+}
+function udgStatusHTML(s) {
+  const cls = s === 'Udgivet' ? 'udgivet' : s === 'Udskudt' ? 'udskudt' : '';
+  const niveau = s === 'Udgivet' ? 2 : s === 'Klar til udgivelse' ? 1 : 0;
+  return '<span class="status ' + cls + '" data-niveau="' + niveau + '">' + esc(s) + '</span>';
+}
+const IKON_REDIGER = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>';
+const IKON_SE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5V13H3V4h3.5"/></svg>';
+
+function linksHTML(h) {
+  if (!h.artikelId) return '';
+  const r = PP.artikelLink(ind().links.rediger, h.artikelId);
+  const a = PP.artikelLink(ind().links.artikel, h.artikelId);
+  const udgivet = h.udgivelsesstatus === 'Udgivet';
+  return '<div class="h-links">' +
+    '<a class="ikon" href="' + esc(r) + '" target="_blank" rel="noopener noreferrer" title="Rediger i DrPublish" aria-label="Rediger i DrPublish: ' + esc(titel(h)) + '">' + IKON_REDIGER + '</a>' +
+    (udgivet
+      ? '<a class="ikon" href="' + esc(a) + '" target="_blank" rel="noopener noreferrer" title="Se artikel på sn.dk" aria-label="Se artikel på sn.dk: ' + esc(titel(h)) + '">' + IKON_SE + '</a>'
+      : '<a class="ikon" aria-disabled="true" role="link" tabindex="-1" title="Ikke udgivet endnu" aria-label="Se artikel på sn.dk – ikke udgivet endnu">' + IKON_SE + '</a>') +
+    '</div>';
+}
+function raekke(h, tid, meta, onlineTitel) {
+  const t = onlineTitel ? (h.rubrik || h.arbejdsrubrik || 'Uden rubrik') : titel(h);
+  return '<div class="h" data-id="' + esc(h.id) + '">' +
+    (tid !== null ? '<div class="h-tid">' + esc(tid) + '</div>' : '') +
+    '<button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(t) + '</button>' +
+    '<div class="h-meta">' + meta.filter(Boolean).join('<span class="sep">/</span>') + '</div>' +
+    linksHTML(h) + '</div>';
+}
+
+/* ============ Beregning af print pr. dag ============ */
+function printForDag(d, historier) {
+  const ugd = PP.ugedag(d);
+  const komListe = view.kommuner.length ? view.kommuner.slice() : ind().kommuner.slice();
+  const paaDag = historier.filter((h) => h.print && h.printDato === d);
+  const ekstra = Array.from(new Set(paaDag.map((h) => h.kommune).filter((k) => !komListe.includes(k))));
+  const grupper = komListe.concat(ekstra).map((k) => {
+    const hs = paaDag.filter((h) => (k === '' ? !h.kommune : h.kommune === k));
+    const sider = hs.reduce((s, h) => s + PP.sideforbrug(PP.ordtal(h).ord, ind().ordPrSide), 0);
+    const maal = Number(((ind().sidemaal[k] || [])[ugd]) || 0);
+    return { kommune: k || 'Uden kommune', historier: hs.sort((a, b) => titel(a).localeCompare(titel(b), 'da')), sider, maal };
+  });
+  return grupper;
+}
+
+/* ============ Render ============ */
+function render() {
+  if (!PP.erGyldigDato(view.start)) view.start = view.idag;
+  const dage = PP.dageFra(view.start, 4);
+  const hs = aktive().filter(passerFilter);
+  const journalistFilter = view.journalister.length > 0;
+
+  // Næste papiravis
+  let naeste = '';
+  try { naeste = 'Næste papiravis: <strong>' + esc(PP.formatLang(PP.naestePrintdag(view.idag, kal()))) + '</strong>'; }
+  catch (e) { naeste = '<span style="color:var(--roed)">' + esc(e.message) + '</span>'; }
+  $('#naeste').innerHTML = naeste;
+
+  // I dag-knap og startdato
+  $('#knapIDag').setAttribute('aria-pressed', String(view.start === view.idag));
+  $('#startdato').value = view.start;
+
+  renderFiltre();
+
+  $('#gitter').innerHTML = dage.map((d, i) => renderDag(d, i, hs, journalistFilter)).join('');
+
+  const velkomst = $('#velkommen');
+  if (!data.historier.length && !velkomst) {
+    $('#hovedindhold').insertAdjacentHTML('afterbegin',
+      '<section class="velkommen" id="velkommen"><h2>Planen er tom</h2>' +
+      '<p>Opret den første historie, hent dine data fra Dropbox eller en Excel-fil, eller prøv værktøjet med eksempeldata.</p>' +
+      '<div class="knapper"><button class="knap primaer" type="button" data-handling="ny">Ny historie</button>' +
+      '<button class="knap" type="button" data-handling="lagring">Hent data</button>' +
+      '<button class="knap" type="button" data-handling="eksempel">Indlæs eksempeldata</button></div></section>');
+  } else if (data.historier.length && velkomst) velkomst.remove();
+
+  // Mobilfaner
+  $('#faner').innerHTML = dage.map((d, i) =>
+    '<button type="button" role="tab" aria-selected="' + (i === view.mobilDag) + '" data-fane="' + i + '">' +
+    esc(PP.dagsNavn(d, view.idag)) + '<small>' + esc(PP.formatKort(d)) + '</small></button>').join('');
+}
+
+function renderDag(d, i, hs, journalistFilter) {
+  const printdag = PP.erPrintdag(d, kal());
+  const note = PP.printdagNote(d, kal());
+  const erEkstra = printdag && !kal().ugedage[PP.ugedag(d)];
+  const lev = hs.filter((h) => h.leveringDato === d).sort((a, b) => (a.leveringTid || '99').localeCompare(b.leveringTid || '99'));
+  const onl = hs.filter((h) => h.online && h.onlineDato === d).sort((a, b) => (a.onlineTid || '99').localeCompare(b.onlineTid || '99'));
+
+  let maerker = '';
+  let printHTML = '';
+  if (printdag) {
+    const grupper = printForDag(d, hs);
+    const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
+    const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
+    if (erEkstra) maerker += '<span class="maerke ekstra">' + esc(note || 'Ekstra udgivelse') + '</span>';
+    if (mangler > 0.05) maerker += '<span class="maerke mangler">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
+    printHTML = sektion('print', 'Print', antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
+      grupper.map((g) => renderKommune(g, journalistFilter)).join('') +
+      (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
+  } else {
+    maerker += '<span class="maerke">Ingen papiravis' + (note ? ' – ' + esc(note) : '') + '</span>';
+    printHTML = '<div class="ingen-print">Ingen papiravis' + (note ? ' (' + esc(note) + ')' : '') + '</div>';
+    const fejl = hs.filter((h) => h.print && h.printDato === d);
+    if (fejl.length) {
+      let naeste = '';
+      try { naeste = PP.naestePrintdag(d, kal()); } catch (e) { /* ingen */ }
+      printHTML += '<div class="fejlplaceret" role="alert"><h4>Planlagt til en dag uden papiravis</h4>' +
+        fejl.map((h) => '<div class="r"><button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
+          (naeste ? '<button class="knap lille" type="button" data-flyt="' + esc(h.id) + '" data-til="' + naeste + '">Flyt til ' + esc(PP.formatKort(naeste)) + '</button>' : '') +
+          '</div>').join('') + '</div>';
+    }
+  }
+
+  const levHTML = lev.length ? lev.map((h) => raekke(h, h.leveringTid ? fmtTid(h.leveringTid) : '–',
+    [esc(jListe(h)), esc(h.kommune || 'Uden kommune'), fmtOrd(h) ? esc(fmtOrd(h)) : '', statusHTML(h.produktionsstatus)])).join('')
+    : '<div class="tom">Ingen forventede leverancer</div>';
+  const onlHTML = onl.length ? onl.map((h) => raekke(h, h.onlineTid ? fmtTid(h.onlineTid) : '–',
+    [esc(jListe(h)), esc(h.kommune || 'Uden kommune'), udgStatusHTML(h.udgivelsesstatus)], true)).join('')
+    : '<div class="tom">Ingen onlinehistorier</div>';
+
+  const erIDag = d === view.idag;
+  return '<section class="dag' + (erIDag ? ' idag' : '') + (i === view.mobilDag ? ' vist' : '') + '" aria-label="' + esc(PP.formatLang(d, true)) + '">' +
+    '<div class="dag-hoved"><h2 class="dag-navn">' + esc(PP.dagsNavn(d, view.idag)) + '</h2>' +
+    '<div class="dag-dato">' + esc(PP.formatLang(d)) + ', uge ' + PP.ugenummer(d) + '</div>' +
+    '<div class="dag-maerker">' + maerker + '</div></div>' +
+    sektion('leverancer', 'Leverancer', lev.length + (lev.length === 1 ? ' forventet' : ' forventede'), levHTML) +
+    sektion('online', 'Online', onl.length + (onl.length === 1 ? ' historie' : ' historier'), onlHTML) +
+    printHTML + '</section>';
+}
+
+function sektion(type, navn, antal, krop) {
+  const foldet = !!ui.foldet[type];
+  return '<div class="sektion"><button type="button" class="sek-knap" data-fold="' + type + '" aria-expanded="' + !foldet + '">' +
+    '<span class="pil" aria-hidden="true">▾</span><span class="sek-titel">' + navn + '</span><span class="sek-antal">' + antal + '</span></button>' +
+    '<div class="sek-krop"' + (foldet ? ' hidden' : '') + '>' + krop + '</div></div>';
+}
+
+function renderKommune(g, journalistFilter) {
+  const fyld = Math.max(g.maal, g.sider);
+  const antal = Math.min(40, Math.ceil(fyld - 1e-9));
+  let dummy = '';
+  for (let i = 0; i < antal; i++) {
+    const andel = Math.max(0, Math.min(1, g.sider - i));
+    const over = !journalistFilter && i >= g.maal;
+    dummy += '<span class="side' + (over ? ' over' : '') + (!over && andel === 0 && !journalistFilter ? ' tomt-maal' : '') + '"><i style="height:' + Math.round(andel * 100) + '%"></i></span>';
+  }
+  let diff = '';
+  if (!journalistFilter) {
+    const d = g.sider - g.maal;
+    if (g.maal === 0 && g.sider === 0) diff = '';
+    else if (d < -0.05) diff = '<span class="kom-diff mangler">Mangler ' + PP.fmtSider(-d) + ' side' + (-d > 1.05 ? 'r' : '') + '</span>';
+    else if (d > 0.05) diff = '<span class="kom-diff over">' + PP.fmtSider(d) + ' side' + (d > 1.05 ? 'r' : '') + ' for meget</span>';
+    else diff = '<span class="kom-diff ok">Sidemål nået</span>';
+  }
+  const tal = PP.fmtSider(g.sider) + (journalistFilter ? ' sider' : ' af ' + PP.fmtSider(g.maal) + ' sider');
+  const rows = g.historier.map((h) => {
+    const o = PP.ordtal(h);
+    return raekke(h, null, [esc(jListe(h)), fmtOrd(h) ? esc(fmtOrd(h)) : 'Ordtal mangler',
+      o.ord ? PP.fmtSider(PP.sideforbrug(o.ord, ind().ordPrSide)) + ' s.' : '', statusHTML(h.produktionsstatus)]);
+  }).join('');
+  return '<div class="kommune"><div class="kom-hoved"><span class="kom-navn">' + esc(g.kommune) + '</span>' + diff +
+    '<span class="kom-tal">' + tal + '</span></div>' +
+    (antal ? '<div class="dummy" aria-hidden="true">' + dummy + '</div>' : '') +
+    (rows || '<div class="tom">Intet stof planlagt</div>') + '</div>';
+}
+
+function renderFiltre() {
+  $('#kommuneChips').innerHTML = ind().kommuner.map((k) =>
+    '<button type="button" class="chip" data-kommune="' + esc(k) + '" aria-pressed="' + view.kommuner.includes(k) + '">' + esc(k) + '</button>').join('');
+  const alle = alleJournalister();
+  const pop = $('#journalistPop');
+  pop.innerHTML = alle.length
+    ? alle.map((j) => '<label><input type="checkbox" data-journalist="' + esc(j) + '"' + (view.journalister.includes(j) ? ' checked' : '') + '> ' + esc(j) + '</label>').join('')
+    : '<div class="tom">Ingen journalister endnu</div>';
+  const n = view.journalister.length;
+  $('#journalistSummary').textContent = n === 0 ? 'Alle journalister' : n === 1 ? view.journalister[0] : n + ' journalister';
+  $('#journalistSummary').classList.toggle('primaer', n > 0);
+  $('#knapNulstil').hidden = !(view.kommuner.length || view.journalister.length);
+}
+function alleJournalister() {
+  const s = new Set(ind().journalister || []);
+  aktive().forEach((h) => (h.journalister || []).forEach((j) => s.add(j)));
+  return Array.from(s).sort((a, b) => a.localeCompare(b, 'da'));
+}
+
+/* ============ Toast ============ */
+let toastTimer;
+function visToast(t) {
+  const el = $('#toast');
+  el.textContent = t; el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+/* ============ Hændelser på forsiden ============ */
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const bl = t.closest('[data-bladr]');
+  if (bl) { bladr(Number(bl.dataset.bladr)); return; }
+  const fold = t.closest('[data-fold]');
+  if (fold) {
+    const type = fold.dataset.fold;
+    ui.foldet[type] = !ui.foldet[type];
+    gemLS(LS_UI, ui);
+    render();
+    const ny = $('[data-fold="' + type + '"]');
+    if (ny) ny.focus();
+    return;
+  }
+  const flyt = t.closest('[data-flyt]');
+  if (flyt) {
+    const h = data.historier.find((x) => x.id === flyt.dataset.flyt);
+    if (h) { h.printDato = flyt.dataset.til; gemHistorie(h); visToast('Flyttet til ' + PP.formatLang(flyt.dataset.til)); }
+    return;
+  }
+  const kom = t.closest('[data-kommune]');
+  if (kom) {
+    const k = kom.dataset.kommune;
+    view.kommuner = view.kommuner.includes(k) ? view.kommuner.filter((x) => x !== k) : view.kommuner.concat(k);
+    skrivURL(); render(); return;
+  }
+  const fane = t.closest('[data-fane]');
+  if (fane) { view.mobilDag = Number(fane.dataset.fane); render(); return; }
+  const h = t.closest('[data-handling]');
+  if (h) {
+    const a = h.dataset.handling;
+    if (a === 'ny') aabnKort(null);
+    if (a === 'lagring') aabnIndstillinger('lagring');
+    if (a === 'eksempel') indlaesEksempel();
+    return;
+  }
+  if (t.closest('a.ikon')) {
+    if (t.closest('a.ikon').getAttribute('aria-disabled') === 'true') e.preventDefault();
+    return; // åbn link, ikke historiekort
+  }
+  const aabn = t.closest('[data-aabn]') || t.closest('.h');
+  if (aabn && !t.closest('dialog')) { aabnKort(aabn.dataset.aabn || aabn.dataset.id); return; }
+  // luk journalistvælger ved klik udenfor
+  const v = $('#journalistVaelg');
+  if (v.open && !t.closest('#journalistVaelg')) v.open = false;
+  if (!t.closest('#findForm')) $('#findSvar').hidden = true;
+});
+$('#journalistPop').addEventListener('change', (e) => {
+  const j = e.target.dataset.journalist;
+  if (!j) return;
+  view.journalister = e.target.checked ? view.journalister.concat(j) : view.journalister.filter((x) => x !== j);
+  skrivURL(); render();
+  $('#journalistVaelg').open = true;
+});
+$('#knapIDag').addEventListener('click', () => saetStart(view.idag));
+$('#startdato').addEventListener('change', (e) => { if (e.target.value) saetStart(e.target.value); });
+$('#knapNulstil').addEventListener('click', () => { view.kommuner = []; view.journalister = []; skrivURL(); render(); });
+$('#knapNy').addEventListener('click', () => aabnKort(null));
+$('#knapIndstillinger').addEventListener('click', () => aabnIndstillinger());
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  const el = document.activeElement;
+  if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); bladr(e.shiftKey ? -4 : -1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); bladr(e.shiftKey ? 4 : 1); }
+  else if (e.key === 't' || e.key === 'T') { e.preventDefault(); saetStart(view.idag); }
+});
+
+// Swipe på mobil
+let swipeX = null, swipeY = null;
+$('#gitter').addEventListener('touchstart', (e) => { swipeX = e.touches[0].clientX; swipeY = e.touches[0].clientY; }, { passive: true });
+$('#gitter').addEventListener('touchend', (e) => {
+  if (swipeX === null) return;
+  const dx = e.changedTouches[0].clientX - swipeX, dy = e.changedTouches[0].clientY - swipeY;
+  swipeX = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) bladr(dx < 0 ? 1 : -1);
+});
+
+// Find artikel
+$('#findForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const raa = $('#findInput').value;
+  const svar = $('#findSvar');
+  const id = PP.udtraekArtikelId(raa);
+  if (!raa.trim()) { svar.hidden = true; return; }
+  if (!id) { svar.innerHTML = 'Det ligner ikke et artikel-id eller en URL fra DrPublish eller sn.dk.'; svar.hidden = false; return; }
+  const fund = aktive().filter((h) => h.artikelId === id);
+  if (fund.length === 1) { svar.hidden = true; $('#findInput').value = ''; aabnKort(fund[0].id); return; }
+  if (fund.length > 1) {
+    svar.innerHTML = '<p style="margin:0 0 6px">Id ' + esc(id) + ' bruges af flere historier:</p>' +
+      fund.map((h) => '<div><button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button></div>').join('');
+  } else {
+    svar.innerHTML = '<p style="margin:0 0 8px">Ingen historie har artikel-id ' + esc(id) + '.</p>' +
+      '<button type="button" class="knap lille" id="opretMedId">Opret historie med dette id</button>';
+    $('#opretMedId').addEventListener('click', () => { svar.hidden = true; $('#findInput').value = ''; aabnKort(null, { artikelId: id }); });
+  }
+  svar.hidden = false;
+});
+
+/* ============ Historiekort ============ */
+const kortDlg = $('#kort');
+const form = $('#kortForm');
+let kortId = null;
+let dubletBekraeftet = false;
+
+function fyldSelect(sel, valg, vaerdi) {
+  sel.innerHTML = valg.map((v) => {
+    const [val, tekst, disabled] = Array.isArray(v) ? v : [v, v, false];
+    return '<option value="' + esc(val) + '"' + (val === vaerdi ? ' selected' : '') + (disabled ? ' disabled' : '') + '>' + esc(tekst) + '</option>';
+  }).join('');
+}
+
+function fyldPrintDatoer(aktuel) {
+  // Fra leveringsdatoen (eller i dag) og 60 papiraviser frem
+  const dage = PP.kommendePrintdage(form.leveringDato.value || view.idag, 60, kal());
+  const valg = [['', 'Vælg papiravis']];
+  if (aktuel && !dage.includes(aktuel)) {
+    const ok = PP.erPrintdag(aktuel, kal());
+    valg.push([aktuel, PP.formatLang(aktuel, true) + (ok ? '' : ' – ingen papiravis'), false]);
+  }
+  dage.forEach((d) => valg.push([d, PP.formatLang(d, PP.forskelDage(view.idag, d) > 300) + (d === view.idag ? ' (i dag)' : '')]));
+  fyldSelect(form.printDato, valg, aktuel || '');
+}
+
+function aabnKort(id, forvalg) {
+  const h = id ? data.historier.find((x) => x.id === id) : null;
+  if (id && !h) return;
+  kortId = h ? h.id : null;
+  dubletBekraeftet = false;
+  const v = h ? Object.assign({}, h) : PP.nyHistorie(Object.assign({
+    leveringDato: view.start, kommune: view.kommuner.length === 1 ? view.kommuner[0] : '',
+    journalister: view.journalister.slice()
+  }, forvalg || {}));
+  $('#kortTitel').textContent = h ? 'Historiekort' : 'Ny historie';
+  form.arbejdsrubrik.value = v.arbejdsrubrik;
+  form.rubrik.value = v.rubrik;
+  form.journalister.value = (v.journalister || []).join(', ');
+  fyldSelect(form.kommune, [['', 'Vælg kommune']].concat(ind().kommuner.map((k) => [k, k])).concat(
+    v.kommune && !ind().kommuner.includes(v.kommune) ? [[v.kommune, v.kommune]] : []), v.kommune);
+  form.artikelId.value = v.artikelId;
+  form.leveringDato.value = v.leveringDato;
+  form.leveringTid.value = v.leveringTid;
+  form.omfangForventet.value = v.omfangForventet;
+  form.omfangFaktisk.value = v.omfangFaktisk;
+  fyldSelect(form.produktionsstatus, PP.PRODUKTIONSSTATUS, v.produktionsstatus);
+  form.online.checked = !!v.online;
+  form.onlineDato.value = v.onlineDato;
+  form.onlineTid.value = v.onlineTid;
+  fyldSelect(form.udgivelsesstatus, PP.UDGIVELSESSTATUS, v.udgivelsesstatus);
+  form.print.checked = !!v.print;
+  fyldPrintDatoer(v.printDato);
+  form.noter.value = v.noter;
+  $('#knapSlet').hidden = !h;
+  $('#journalistListe').innerHTML = alleJournalister().map((j) => '<option value="' + esc(j) + '">').join('');
+  renderJournalistForslag();
+  $$('[data-fejl]', form).forEach((el) => { el.textContent = ''; });
+  $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
+  opdaterKortTilstand();
+  kortDlg.showModal();
+  if (!h) form.arbejdsrubrik.focus();
+}
+
+function laesJournalister() {
+  return form.journalister.value.split(',').map((s) => s.trim()).filter(Boolean)
+    .filter((j, i, a) => a.indexOf(j) === i);
+}
+function renderJournalistForslag() {
+  const valgte = laesJournalister();
+  const forslag = alleJournalister().filter((j) => !valgte.includes(j)).slice(0, 12);
+  $('#journalistForslag').innerHTML = forslag.map((j) => '<button type="button" class="chip" data-tilfoej-j="' + esc(j) + '">+ ' + esc(j) + '</button>').join('');
+}
+$('#journalistForslag').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tilfoej-j]');
+  if (!b) return;
+  form.journalister.value = laesJournalister().concat(b.dataset.tilfoejJ).join(', ');
+  renderJournalistForslag();
+});
+form.journalister.addEventListener('input', renderJournalistForslag);
+
+function opdaterKortTilstand() {
+  $('#onlineFelter').hidden = !form.online.checked;
+  $('#printFelter').hidden = !form.print.checked;
+  // Artikel-id
+  const raa = form.artikelId.value;
+  const id = PP.udtraekArtikelId(raa);
+  const fejlEl = $('[data-fejl="artikelId"]', form);
+  if (raa.trim() && !id) {
+    fejlEl.textContent = 'Kan ikke finde et artikel-id. Indsæt id\'et eller en URL fra DrPublish eller sn.dk.';
+    form.artikelId.setAttribute('aria-invalid', 'true');
+  } else { fejlEl.textContent = ''; form.artikelId.removeAttribute('aria-invalid'); }
+  $('#artikelBoks').hidden = !id;
+  if (id) {
+    $('#lnkRediger').href = PP.artikelLink(ind().links.rediger, id);
+    const udgivet = form.udgivelsesstatus.value === 'Udgivet';
+    const a = $('#lnkArtikel');
+    a.href = PP.artikelLink(ind().links.artikel, id);
+    if (udgivet) { a.removeAttribute('aria-disabled'); a.title = ''; a.classList.remove('disabled'); a.style.opacity = ''; }
+    else { a.setAttribute('aria-disabled', 'true'); a.title = 'Ikke udgivet endnu'; a.style.opacity = '.45'; }
+    const dub = aktive().filter((h) => h.artikelId === id && h.id !== kortId);
+    const adv = $('#dubletAdvarsel');
+    if (dub.length) {
+      adv.innerHTML = 'Artikel-id ' + esc(id) + ' er allerede knyttet til „' + esc(titel(dub[0])) + '“.' +
+        '<button type="button" class="knap lille" data-aabn-dublet="' + esc(dub[0].id) + '">Åbn den historie</button>';
+      adv.hidden = false;
+    } else adv.hidden = true;
+  }
+  $('#knapGem').textContent = (!$('#dubletAdvarsel').hidden && id && dubletBekraeftet) ? 'Gem alligevel' : 'Gem';
+  // Sideforbrug
+  const ord = Number(form.omfangFaktisk.value) || Number(form.omfangForventet.value) || 0;
+  $('#sideInfo').textContent = ord ? PP.fmtSider(PP.sideforbrug(ord, ind().ordPrSide)) + ' sider ved ' + ind().ordPrSide + ' ord pr. side' : 'Angiv ordtal under Levering';
+}
+form.artikelId.addEventListener('blur', () => {
+  const id = PP.udtraekArtikelId(form.artikelId.value);
+  if (id && id !== form.artikelId.value) form.artikelId.value = id;
+});
+form.addEventListener('input', (e) => {
+  if (e.target.name === 'artikelId') dubletBekraeftet = false;
+  opdaterKortTilstand();
+});
+form.addEventListener('change', (e) => {
+  if (e.target.name === 'print' && form.print.checked && !form.printDato.value) {
+    try {
+      const forslag = PP.naestePrintdag(form.leveringDato.value || view.idag, kal());
+      fyldPrintDatoer(forslag);
+    } catch (err) { visToast(err.message); }
+  }
+  if (e.target.name === 'leveringDato') fyldPrintDatoer(form.printDato.value);
+  if (e.target.name === 'online' && form.online.checked && !form.onlineDato.value) form.onlineDato.value = form.leveringDato.value || view.idag;
+  opdaterKortTilstand();
+});
+$('#artikelBoks').addEventListener('click', (e) => {
+  const d = e.target.closest('[data-aabn-dublet]');
+  if (d) { kortDlg.close(); aabnKort(d.dataset.aabnDublet); return; }
+  const a = e.target.closest('#lnkArtikel');
+  if (a && a.getAttribute('aria-disabled') === 'true') e.preventDefault();
+});
+$('#knapKopier').addEventListener('click', async () => {
+  const id = PP.udtraekArtikelId(form.artikelId.value);
+  try { await navigator.clipboard.writeText(id); visToast('Artikel-id ' + id + ' er kopieret'); }
+  catch (e) { visToast('Kunne ikke kopiere – marker id\'et og kopiér manuelt'); }
+});
+$$('[data-luk]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+$$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+
+function fejl(navn, tekst) {
+  const el = $('[data-fejl="' + navn + '"]', form);
+  if (el) el.textContent = tekst;
+  if (form[navn]) form[navn].setAttribute('aria-invalid', 'true');
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  $$('[data-fejl]', form).forEach((el) => { el.textContent = ''; });
+  $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
+  let ok = true;
+  if (!form.arbejdsrubrik.value.trim()) { fejl('arbejdsrubrik', 'Skriv en arbejdsrubrik.'); ok = false; }
+  const raaId = form.artikelId.value;
+  const id = PP.udtraekArtikelId(raaId);
+  if (raaId.trim() && !id) { fejl('artikelId', 'Kan ikke finde et artikel-id. Indsæt id\'et eller en URL fra DrPublish eller sn.dk.'); ok = false; }
+  if (form.online.checked && !form.onlineDato.value) { fejl('onlineDato', 'Vælg en udgivelsesdato.'); ok = false; }
+  if (form.print.checked) {
+    if (!form.printDato.value) { fejl('printDato', 'Vælg en papiravis.'); ok = false; }
+    else if (!PP.erPrintdag(form.printDato.value, kal())) { fejl('printDato', 'Der udkommer ingen papiravis denne dag. Vælg en anden dato.'); ok = false; }
+  }
+  if (!ok) { const f = $('[aria-invalid="true"]', form); if (f) f.focus(); return; }
+  if (id && !dubletBekraeftet && aktive().some((h) => h.artikelId === id && h.id !== kortId)) {
+    dubletBekraeftet = true; opdaterKortTilstand();
+    visToast('Artikel-id\'et bruges allerede. Klik på „Gem alligevel“ for at gemme.');
+    return;
+  }
+  const gammel = kortId ? data.historier.find((x) => x.id === kortId) : null;
+  const h = PP.nyHistorie(Object.assign({}, gammel || {}, {
+    id: kortId || PP.nytId(),
+    arbejdsrubrik: form.arbejdsrubrik.value.trim(),
+    rubrik: form.rubrik.value.trim(),
+    journalister: laesJournalister(),
+    kommune: form.kommune.value,
+    artikelId: id || '',
+    leveringDato: form.leveringDato.value,
+    leveringTid: form.leveringTid.value,
+    omfangForventet: form.omfangForventet.value === '' ? '' : Number(form.omfangForventet.value),
+    omfangFaktisk: form.omfangFaktisk.value === '' ? '' : Number(form.omfangFaktisk.value),
+    produktionsstatus: form.produktionsstatus.value,
+    online: form.online.checked,
+    onlineDato: form.online.checked ? form.onlineDato.value : '',
+    onlineTid: form.online.checked ? form.onlineTid.value : '',
+    udgivelsesstatus: form.udgivelsesstatus.value,
+    print: form.print.checked,
+    printDato: form.print.checked ? form.printDato.value : '',
+    noter: form.noter.value
+  }));
+  // Nye journalister huskes til filtre og forslag
+  const kendte = new Set(ind().journalister);
+  const nye = h.journalister.filter((j) => !kendte.has(j));
+  if (nye.length) { ind().journalister = ind().journalister.concat(nye).sort((a, b) => a.localeCompare(b, 'da')); ind().opdateret = nu(); }
+  gemHistorie(h);
+  kortDlg.close();
+  visToast(gammel ? 'Historien er gemt' : 'Historien er oprettet');
+});
+$('#knapSlet').addEventListener('click', () => {
+  const h = data.historier.find((x) => x.id === kortId);
+  if (!h) return;
+  if (!confirm('Slet „' + titel(h) + '“? Historien fjernes fra planen.')) return;
+  h.slettet = true;
+  gemHistorie(h);
+  kortDlg.close();
+  visToast('Historien er slettet');
+});
+
+/* ============ Indstillinger ============ */
+const FANER = [
+  ['udgivelse', 'Udgivelsesdage'],
+  ['sidemaal', 'Sidemål'],
+  ['journalister', 'Journalister'],
+  ['lagring', 'Data og lagring'],
+  ['links', 'Artikellinks']
+];
+let indFane = 'udgivelse';
+let helligAar = Number(view.idag.slice(0, 4));
+
+function aabnIndstillinger(fane) {
+  if (fane) indFane = fane;
+  renderIndstillinger();
+  const dlg = $('#indstillinger');
+  if (!dlg.open) dlg.showModal();
+}
+function renderIndstillinger() {
+  $('#indNav').innerHTML = FANER.map(([k, n]) => '<button type="button" role="tab" data-ifane="' + k + '" aria-selected="' + (k === indFane) + '">' + n + '</button>').join('');
+  const p = $('#indPanel');
+  const k = kal();
+  if (indFane === 'udgivelse') {
+    const ugeOrden = [1, 2, 3, 4, 5, 6, 0];
+    const liste = (arr, type) => arr.length
+      ? arr.slice().sort((a, b) => (a.dato < b.dato ? -1 : 1)).map((x) =>
+        '<div class="r"><span class="d">' + esc(PP.formatLang(x.dato, true)) + '</span><span class="n">' + esc(x.note || '') + '</span>' +
+        '<button class="knap lille" type="button" data-fjern="' + type + '" data-dato="' + x.dato + '">Fjern</button></div>').join('')
+      : '<div class="tom">Ingen datoer</div>';
+    p.innerHTML =
+      '<h3>Normale udgivelsesdage</h3><p>Papiravisen udkommer på de markerede ugedage. Andre dage er rene onlinedage.</p>' +
+      '<div class="ugedage">' + ugeOrden.map((i) => '<label><input type="checkbox" data-ugedag="' + i + '"' + (k.ugedage[i] ? ' checked' : '') + '> ' + PP.UGEDAGE[i].charAt(0).toUpperCase() + PP.UGEDAGE[i].slice(1) + '</label>').join('') + '</div>' +
+      '<h3>Datoer uden papiravis</h3><p>F.eks. helligdage. De behandles som søndage: ingen printplan og ingen advarsler.</p>' +
+      '<div class="liste">' + liste(k.udenPapiravis || [], 'uden') + '</div>' +
+      '<form class="tilfoej" data-tilfoej="uden"><input type="date" name="dato" required aria-label="Dato"><input name="note" placeholder="Note, f.eks. 2. juledag" aria-label="Note"><button class="knap" type="submit">Tilføj dato</button></form>' +
+      '<h3>Ekstra udgivelsesdatoer</h3><p>Dage, hvor papiravisen udkommer, selv om ugedagen normalt er fravalgt, f.eks. en søndag med særudgave.</p>' +
+      '<div class="liste">' + liste(k.ekstraUdgivelser || [], 'ekstra') + '</div>' +
+      '<form class="tilfoej" data-tilfoej="ekstra"><input type="date" name="dato" required aria-label="Dato"><input name="note" placeholder="Note, f.eks. særudgave" aria-label="Note"><button class="knap" type="submit">Tilføj dato</button></form>' +
+      '<h3>Danske helligdage</h3><p>Få forslag til årets helligdage og vælg selv, hvilke der skal tilføjes som dage uden papiravis.</p>' +
+      '<div class="tilfoej"><label class="sr" for="helligAar">År</label><select id="helligAar" class="knap">' +
+      [0, 1, 2].map((n) => { const y = Number(view.idag.slice(0, 4)) + n; return '<option' + (y === helligAar ? ' selected' : '') + '>' + y + '</option>'; }).join('') +
+      '</select><button class="knap" type="button" id="foreslaaHellig">Foreslå danske helligdage for ' + helligAar + '</button></div><div id="helligListe"></div>';
+  } else if (indFane === 'sidemaal') {
+    const ugeOrden = [1, 2, 3, 4, 5, 6, 0];
+    p.innerHTML = '<h3>Sideforbrug</h3><p>Sideforbruget beregnes ud fra ordtallet. Brug det antal ord, der typisk er på en side med billede.</p>' +
+      '<label class="felt" style="max-width:200px"><span>Ord pr. side</span><input type="number" min="100" step="10" id="ordPrSide" value="' + ind().ordPrSide + '"></label>' +
+      '<h3>Sidemål pr. kommune</h3><p>Antal sider pr. udgivelsesdag. Ugedage uden papiravis er nedtonet, men målet bruges, hvis du tilføjer en ekstra udgivelse den dag.</p>' +
+      '<table class="maal"><thead><tr><th>Kommune</th>' + ugeOrden.map((i) => '<th>' + PP.UGEDAGE_KORT[i] + '</th>').join('') + '</tr></thead><tbody>' +
+      ind().kommuner.map((km) => '<tr><td>' + esc(km) + '</td>' + ugeOrden.map((i) =>
+        '<td class="' + (k.ugedage[i] ? '' : 'slukket') + '"><input type="number" min="0" step="0.5" aria-label="' + esc(km) + ' ' + PP.UGEDAGE[i] + '" data-maal="' + esc(km) + '" data-dag="' + i + '" value="' + ((ind().sidemaal[km] || [])[i] || 0) + '"></td>').join('') + '</tr>').join('') +
+      '</tbody></table>';
+  } else if (indFane === 'journalister') {
+    p.innerHTML = '<h3>Journalister</h3><p>Én pr. linje. Listen bruges til filteret og som forslag i historiekortet. Nye navne fra historiekort tilføjes automatisk.</p>' +
+      '<label class="felt"><span class="sr">Journalister</span><textarea id="journalistTekst" rows="10">' + esc((ind().journalister || []).join('\n')) + '</textarea></label>' +
+      '<div class="tilfoej"><button class="knap" type="button" id="gemJournalister">Gem liste</button></div>' +
+      '<h3>Kommuner</h3><p>Én pr. linje. Rækkefølgen bruges i printsektionen.</p>' +
+      '<label class="felt"><span class="sr">Kommuner</span><textarea id="kommuneTekst" rows="6">' + esc(ind().kommuner.join('\n')) + '</textarea></label>' +
+      '<div class="tilfoej"><button class="knap" type="button" id="gemKommuner">Gem kommuner</button></div>';
+  } else if (indFane === 'lagring') {
+    const d = Dropbox.cfg;
+    p.innerHTML = '<h3>I browseren</h3><p>Alt gemmes automatisk i denne browser, også uden internet. Data deles ikke med andre, før du forbinder Dropbox eller eksporterer en fil.</p>' +
+      '<h3>Excel-fil på Dropbox</h3><p>Med Dropbox deler redaktionen én Excel-fil. Ændringer gemmes få sekunder efter, og planen henter andres ændringer hvert minut. Kræver en Dropbox-app – se README.</p>' +
+      '<div class="felter"><label class="felt"><span>Dropbox app-nøgle</span><input id="dbxNoegle" value="' + esc(d.appKey || '') + '" autocomplete="off"></label>' +
+      '<label class="felt"><span>Filsti i Dropbox</span><input id="dbxSti" value="' + esc(d.sti || '/produktionsplan.xlsx') + '" autocomplete="off"></label></div>' +
+      '<div class="tilfoej">' + (Dropbox.forbundet()
+        ? '<button class="knap primaer" type="button" id="dbxSync">Synkronisér nu</button><button class="knap" type="button" id="dbxAfbryd">Afbryd forbindelsen</button>'
+        : '<button class="knap primaer" type="button" id="dbxForbind">Forbind til Dropbox</button>') +
+      '</div><p id="dbxStatus" style="margin-top:8px">' + esc(Dropbox.statusTekst()) + '</p>' +
+      '<h3>Lokal Excel-fil</h3><p>Eksportér planen som Excel til backup, eller importér en fil. Ved import flettes filen ind: den nyeste version af hver historie vinder.</p>' +
+      '<div class="tilfoej"><button class="knap" type="button" id="eksporter">Eksportér til Excel</button><button class="knap" type="button" id="importer">Importér Excel-fil</button><button class="knap fare" type="button" id="erstat">Erstat alt med Excel-fil</button></div>' +
+      '<h3>Eksempeldata</h3><p>Tilføjer et par opdigtede historier omkring i dag, så du kan prøve værktøjet.</p>' +
+      '<div class="tilfoej"><button class="knap" type="button" data-handling="eksempel">Indlæs eksempeldata</button></div>';
+  } else if (indFane === 'links') {
+    p.innerHTML = '<h3>Artikellinks</h3><p>[ID] erstattes af historiens artikel-id. Ret kun, hvis adresserne ændrer sig.</p>' +
+      '<div class="felter"><label class="felt bred"><span>Redigering i DrPublish</span><input id="lnkSkabRed" value="' + esc(ind().links.rediger) + '"></label>' +
+      '<label class="felt bred"><span>Færdig artikel</span><input id="lnkSkabArt" value="' + esc(ind().links.artikel) + '"></label></div>' +
+      '<div class="tilfoej"><button class="knap" type="button" id="gemLinks">Gem links</button><button class="knap" type="button" id="nulstilLinks">Brug standard</button></div>';
+  }
+}
+
+$('#indNav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ifane]');
+  if (b) { indFane = b.dataset.ifane; renderIndstillinger(); $('[data-ifane="' + indFane + '"]').focus(); }
+});
+$('#indPanel').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.ugedag !== undefined) {
+    const i = Number(t.dataset.ugedag);
+    opdaterIndstillinger((s) => { s.kalender.ugedage[i] = t.checked; });
+    if (!kal().ugedage.some(Boolean) && !(kal().ekstraUdgivelser || []).length) visToast('Advarsel: Der er nu ingen dage med papiravis.');
+  } else if (t.dataset.maal !== undefined) {
+    const km = t.dataset.maal, i = Number(t.dataset.dag);
+    opdaterIndstillinger((s) => { s.sidemaal[km] = (s.sidemaal[km] || [0, 0, 0, 0, 0, 0, 0]).slice(); s.sidemaal[km][i] = Math.max(0, Number(t.value) || 0); });
+  } else if (t.id === 'ordPrSide') {
+    const v = Number(t.value);
+    if (v >= 100) opdaterIndstillinger((s) => { s.ordPrSide = v; }); else visToast('Ord pr. side skal være mindst 100.');
+  } else if (t.id === 'helligAar') {
+    helligAar = Number(t.value); renderIndstillinger();
+  } else if (t.id === 'dbxNoegle' || t.id === 'dbxSti') {
+    Dropbox.saetCfg({ appKey: $('#dbxNoegle').value.trim(), sti: $('#dbxSti').value.trim() || '/produktionsplan.xlsx' });
+  }
+  if (t.dataset.ugedag !== undefined) renderIndstillinger();
+});
+$('#indPanel').addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-tilfoej]');
+  if (!f) return;
+  e.preventDefault();
+  const dato = f.dato.value, note = f.note.value.trim(), type = f.dataset.tilfoej;
+  if (!PP.erGyldigDato(dato)) return;
+  opdaterIndstillinger((s) => {
+    const key = type === 'uden' ? 'udenPapiravis' : 'ekstraUdgivelser';
+    s.kalender[key] = (s.kalender[key] || []).filter((x) => x.dato !== dato).concat({ dato, note });
+  });
+  renderIndstillinger();
+  visToast((type === 'uden' ? 'Ingen papiravis ' : 'Ekstra udgivelse ') + PP.formatLang(dato));
+});
+$('#indPanel').addEventListener('click', (e) => {
+  const t = e.target;
+  const fj = t.closest('[data-fjern]');
+  if (fj) {
+    const key = fj.dataset.fjern === 'uden' ? 'udenPapiravis' : 'ekstraUdgivelser';
+    opdaterIndstillinger((s) => { s.kalender[key] = s.kalender[key].filter((x) => x.dato !== fj.dataset.dato); });
+    renderIndstillinger(); return;
+  }
+  if (t.id === 'foreslaaHellig') {
+    const forslag = PP.danskeHelligdage(helligAar);
+    const findes = new Set((kal().udenPapiravis || []).map((x) => x.dato));
+    $('#helligListe').innerHTML = '<div class="liste" style="margin-top:8px">' + forslag.map((x) =>
+      '<label class="r" style="cursor:pointer"><input type="checkbox" data-hellig="' + x.dato + '" data-note="' + esc(x.note) + '"' +
+      (findes.has(x.dato) ? ' disabled checked' : (PP.ugedag(x.dato) === 0 ? '' : (x.uofficiel ? '' : ' checked'))) + '>' +
+      '<span class="d">' + esc(PP.formatLang(x.dato)) + '</span><span class="n">' + esc(x.note) + (x.uofficiel ? ' (ikke officiel helligdag)' : '') +
+      (findes.has(x.dato) ? ' – allerede tilføjet' : PP.ugedag(x.dato) === 0 ? ' – søndag' : '') + '</span></label>').join('') +
+      '</div><div class="tilfoej"><button class="knap primaer" type="button" id="tilfoejHellig">Tilføj valgte</button></div>';
+    return;
+  }
+  if (t.id === 'tilfoejHellig') {
+    const valgte = $$('[data-hellig]:checked:not(:disabled)').map((c) => ({ dato: c.dataset.hellig, note: c.dataset.note }));
+    if (!valgte.length) { visToast('Ingen datoer valgt'); return; }
+    opdaterIndstillinger((s) => {
+      const findes = new Set(s.kalender.udenPapiravis.map((x) => x.dato));
+      s.kalender.udenPapiravis = s.kalender.udenPapiravis.concat(valgte.filter((x) => !findes.has(x.dato)));
+    });
+    renderIndstillinger();
+    visToast(valgte.length + (valgte.length === 1 ? ' dato tilføjet' : ' datoer tilføjet'));
+    return;
+  }
+  if (t.id === 'gemJournalister') {
+    const l = $('#journalistTekst').value.split('\n').map((s) => s.trim()).filter(Boolean);
+    opdaterIndstillinger((s) => { s.journalister = Array.from(new Set(l)).sort((a, b) => a.localeCompare(b, 'da')); });
+    visToast('Journalistlisten er gemt'); renderIndstillinger(); return;
+  }
+  if (t.id === 'gemKommuner') {
+    const l = Array.from(new Set($('#kommuneTekst').value.split('\n').map((s) => s.trim()).filter(Boolean)));
+    if (!l.length) { visToast('Der skal være mindst én kommune.'); return; }
+    opdaterIndstillinger((s) => { s.kommuner = l; l.forEach((k) => { if (!s.sidemaal[k]) s.sidemaal[k] = [0, 3, 3, 3, 3, 3, 4]; }); });
+    view.kommuner = view.kommuner.filter((k) => l.includes(k)); skrivURL();
+    visToast('Kommunerne er gemt'); renderIndstillinger(); return;
+  }
+  if (t.id === 'gemLinks' || t.id === 'nulstilLinks') {
+    const r = t.id === 'nulstilLinks' ? PP.STANDARD_LINKS.rediger : $('#lnkSkabRed').value.trim();
+    const a = t.id === 'nulstilLinks' ? PP.STANDARD_LINKS.artikel : $('#lnkSkabArt').value.trim();
+    if (!r.includes('[ID]') || !a.includes('[ID]')) { visToast('Begge adresser skal indeholde [ID].'); return; }
+    opdaterIndstillinger((s) => { s.links = { rediger: r, artikel: a }; });
+    renderIndstillinger(); visToast('Artikellinks er gemt'); return;
+  }
+  if (t.id === 'eksporter') { Excel.eksporter(); return; }
+  if (t.id === 'importer' || t.id === 'erstat') {
+    const fv = $('#filVaelger'); fv.dataset.mode = t.id === 'erstat' ? 'erstat' : 'flet'; fv.value = ''; fv.click(); return;
+  }
+  if (t.id === 'dbxForbind') { Dropbox.forbind(); return; }
+  if (t.id === 'dbxAfbryd') { Dropbox.afbryd(); renderIndstillinger(); return; }
+  if (t.id === 'dbxSync') { Dropbox.synk(true); return; }
+});
+
+/* ============ Excel ============ */
+const Excel = {
+  lib: null,
+  async hentLib() {
+    if (window.XLSX) return window.XLSX;
+    if (!this.lib) {
+      this.lib = new Promise((ok, fejl) => {
+        const s = document.createElement('script');
+        s.src = SHEETJS; s.onload = () => ok(window.XLSX);
+        s.onerror = () => { this.lib = null; fejl(new Error('Excel-biblioteket kunne ikke hentes. Tjek internetforbindelsen.')); };
+        document.head.appendChild(s);
+      });
+    }
+    return this.lib;
+  },
+  async tilBytes(d) {
+    const X = await this.hentLib();
+    const ark = PP.tilArk(d);
+    const wb = X.utils.book_new();
+    Object.keys(ark).forEach((navn) => {
+      const ws = X.utils.aoa_to_sheet(ark[navn]);
+      if (navn === 'Historier') ws['!cols'] = PP.KOLONNER.map(([f]) => ({ wch: f === 'arbejdsrubrik' || f === 'rubrik' || f === 'noter' ? 40 : f === 'id' ? 38 : 16 }));
+      X.utils.book_append_sheet(wb, ws, navn);
+    });
+    return X.write(wb, { type: 'array', bookType: 'xlsx' });
+  },
+  async fraBytes(buf) {
+    const X = await this.hentLib();
+    const wb = X.read(buf, { type: 'array' });
+    const ark = {};
+    ['Historier', 'Printkalender', 'Indstillinger'].forEach((n) => {
+      if (wb.Sheets[n]) ark[n] = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' });
+    });
+    if (!ark.Historier) throw new Error('Filen har ikke et ark, der hedder „Historier“.');
+    return PP.fraArk(ark);
+  },
+  async eksporter() {
+    try {
+      const bytes = await this.tilBytes(data);
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'produktionsplan-' + view.idag + '.xlsx';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      visToast('Excel-filen er eksporteret');
+    } catch (e) { visToast(e.message); }
+  }
+};
+$('#filVaelger').addEventListener('change', async (e) => {
+  const fil = e.target.files[0];
+  if (!fil) return;
+  try {
+    const ny = await Excel.fraBytes(await fil.arrayBuffer());
+    if (e.target.dataset.mode === 'erstat') {
+      if (!confirm('Erstat hele planen med indholdet af ' + fil.name + '? Historier, der ikke er i filen, fjernes fra denne browser.')) return;
+      data = normaliserData(ny);
+      data.indstillinger.opdateret = nu();
+      data.historier.forEach((h) => { h.opdateret = h.opdateret || nu(); });
+    } else {
+      data = normaliserData(PP.flet(data, ny));
+    }
+    gem();
+    renderIndstillinger();
+    visToast(ny.historier.length + ' historier læst fra ' + fil.name);
+  } catch (err) { visToast('Kunne ikke læse filen: ' + err.message); }
+});
+
+/* ============ Dropbox ============ */
+const Dropbox = {
+  cfg: Object.assign({ appKey: '', sti: '/produktionsplan.xlsx', refresh: '', token: '', udloeber: 0, rev: '', sidst: '' }, hent(LS_DBX, {})),
+  timer: null, igang: false, igen: false, fejltekst: '',
+  gemCfg() { gemLS(LS_DBX, this.cfg); },
+  saetCfg(c) {
+    const ny = c.sti && c.sti !== this.cfg.sti;
+    Object.assign(this.cfg, c);
+    if (ny) this.cfg.rev = '';
+    this.gemCfg();
+  },
+  forbundet() { return !!(this.cfg.appKey && this.cfg.refresh); },
+  redirect() { return location.origin + location.pathname; },
+  statusTekst() {
+    if (!this.cfg.appKey) return 'Angiv app-nøglen for at forbinde.';
+    if (!this.forbundet()) return 'Ikke forbundet.';
+    if (this.fejltekst) return 'Fejl: ' + this.fejltekst;
+    return 'Forbundet. ' + (this.cfg.sidst ? 'Senest synkroniseret ' + new Date(this.cfg.sidst).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' }) + '.' : '');
+  },
+  visStatus(tilstand, tekst) {
+    const el = $('#sync');
+    el.dataset.tilstand = tilstand; el.textContent = tekst;
+    const s = $('#dbxStatus'); if (s) s.textContent = this.statusTekst();
+  },
+  async forbind() {
+    this.saetCfg({ appKey: ($('#dbxNoegle') || {}).value ? $('#dbxNoegle').value.trim() : this.cfg.appKey });
+    if (!this.cfg.appKey) { visToast('Angiv Dropbox app-nøglen først.'); return; }
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    sessionStorage.setItem('pp.dbx.verifier', verifier);
+    sessionStorage.setItem('pp.dbx.state', state);
+    sessionStorage.setItem('pp.dbx.retur', location.search);
+    const p = new URLSearchParams({
+      client_id: this.cfg.appKey, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256',
+      token_access_type: 'offline', redirect_uri: this.redirect(), state
+    });
+    location.href = 'https://www.dropbox.com/oauth2/authorize?' + p.toString();
+  },
+  async modtagKode() {
+    const p = new URLSearchParams(location.search);
+    const code = p.get('code');
+    if (!code) return false;
+    const state = p.get('state');
+    const retur = sessionStorage.getItem('pp.dbx.retur') || '';
+    history.replaceState(null, '', location.pathname + retur);
+    if (state !== sessionStorage.getItem('pp.dbx.state')) { visToast('Dropbox-login kunne ikke bekræftes. Prøv igen.'); return false; }
+    try {
+      const r = await fetch('https://api.dropboxapi.com/oauth2/token', {
+        method: 'POST',
+        body: new URLSearchParams({ code, grant_type: 'authorization_code', code_verifier: sessionStorage.getItem('pp.dbx.verifier'), client_id: this.cfg.appKey, redirect_uri: this.redirect() })
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error_description || j.error || r.status);
+      this.saetCfg({ refresh: j.refresh_token, token: j.access_token, udloeber: Date.now() + (j.expires_in - 60) * 1000, rev: '' });
+      sessionStorage.removeItem('pp.dbx.verifier'); sessionStorage.removeItem('pp.dbx.state');
+      visToast('Forbundet til Dropbox');
+      return true;
+    } catch (e) { visToast('Dropbox-login mislykkedes: ' + e.message); return false; }
+  },
+  afbryd() {
+    if (!confirm('Afbryd forbindelsen til Dropbox? Data i browseren bevares.')) return;
+    const tok = this.cfg.token;
+    if (tok) fetch('https://api.dropboxapi.com/2/auth/token/revoke', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }).catch(() => {});
+    this.saetCfg({ refresh: '', token: '', udloeber: 0, rev: '', sidst: '' });
+    this.visStatus('lokal', 'Gemt i browseren');
+  },
+  async token() {
+    if (this.cfg.token && Date.now() < this.cfg.udloeber) return this.cfg.token;
+    const r = await fetch('https://api.dropboxapi.com/oauth2/token', {
+      method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: this.cfg.refresh, client_id: this.cfg.appKey })
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      if (j.error === 'invalid_grant') { this.saetCfg({ refresh: '', token: '' }); throw new Error('Dropbox-adgangen er udløbet. Forbind igen under Indstillinger.'); }
+      throw new Error(j.error_description || 'Kunne ikke forny adgang');
+    }
+    this.saetCfg({ token: j.access_token, udloeber: Date.now() + (j.expires_in - 60) * 1000 });
+    return j.access_token;
+  },
+  arg(o) { return JSON.stringify(o).replace(/[\u007f-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); },
+  async metadata() {
+    const r = await fetch('https://api.dropboxapi.com/2/files/get_metadata', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + await this.token(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: this.cfg.sti })
+    });
+    if (r.status === 409) return null;
+    if (!r.ok) throw new Error('Dropbox svarede ' + r.status);
+    return r.json();
+  },
+  async hentFil() {
+    const r = await fetch('https://content.dropboxapi.com/2/files/download', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + await this.token(), 'Dropbox-API-Arg': this.arg({ path: this.cfg.sti }) }
+    });
+    if (r.status === 409) return null;
+    if (!r.ok) throw new Error('Dropbox svarede ' + r.status);
+    const meta = JSON.parse(r.headers.get('dropbox-api-result') || '{}');
+    return { data: await Excel.fraBytes(await r.arrayBuffer()), rev: meta.rev };
+  },
+  async uploadFil(rev) {
+    const bytes = await Excel.tilBytes(data);
+    const mode = rev ? { '.tag': 'update', update: rev } : { '.tag': 'add' };
+    const r = await fetch('https://content.dropboxapi.com/2/files/upload', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + await this.token(), 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': this.arg({ path: this.cfg.sti, mode, autorename: false, mute: true }) },
+      body: bytes
+    });
+    if (r.status === 409) return null; // konflikt: nogen har gemt imellem
+    if (!r.ok) throw new Error('Dropbox svarede ' + r.status);
+    return (await r.json()).rev;
+  },
+  planlaegGem() {
+    if (!this.forbundet()) return;
+    this.cfg.uskrevet = true; this.gemCfg(); // overlever genindlæsning før upload
+    this.visStatus('arbejder', 'Gemmer…');
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.synk(false, true), 2000);
+  },
+  /** Henter, fletter og gemmer. skriv = gem lokale ændringer */
+  async synk(visBesked, skriv) {
+    if (!this.forbundet()) return;
+    if (this.igang) { this.igen = this.igen || !!skriv; return; }
+    this.igang = true;
+    this.visStatus('arbejder', 'Synkroniserer…');
+    try {
+      if (skriv) { this.cfg.uskrevet = true; this.gemCfg(); }
+      for (let forsoeg = 0; forsoeg < 3; forsoeg++) {
+        const meta = await this.metadata();
+        let fjernRev = meta ? meta.rev : '';
+        let skalSkrive = !meta || !!this.cfg.uskrevet;
+        if (meta && meta.rev !== this.cfg.rev) {
+          // Filen er ændret siden sidst: hent, flet og gem tilbage, hvis vi har noget, filen ikke har
+          const fjern = await this.hentFil();
+          if (fjern) {
+            const foer = signatur(data);
+            const flettet = normaliserData(PP.flet(data, fjern.data));
+            skalSkrive = signatur(flettet) !== signatur(normaliserData(fjern.data));
+            data = flettet;
+            fjernRev = fjern.rev;
+            gemLS(LS_DATA, data);
+            if (signatur(data) !== foer) render();
+          }
+        }
+        if (skalSkrive) {
+          const rev = await this.uploadFil(fjernRev);
+          if (rev === null) { this.cfg.rev = ''; continue; } // konflikt: prøv igen med den nye fil
+          this.cfg.rev = rev;
+        } else this.cfg.rev = fjernRev;
+        this.cfg.uskrevet = false;
+        this.cfg.sidst = nu(); this.fejltekst = ''; this.gemCfg();
+        break;
+      }
+      this.visStatus('ok', 'Synkroniseret ' + new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }));
+      if (visBesked) visToast('Synkroniseret med Dropbox');
+    } catch (e) {
+      this.fejltekst = e.message;
+      this.visStatus('fejl', 'Dropbox-fejl – data er gemt i browseren');
+      if (visBesked) visToast(e.message);
+    } finally {
+      this.igang = false;
+      if (this.igen) { const s = this.igen; this.igen = false; this.synk(false, s); }
+    }
+  },
+};
+/** Kort fingeraftryk af et datasæt: hvilke historier i hvilken version + indstillingernes version */
+function signatur(d) {
+  return d.historier.map((h) => h.id + '|' + (h.opdateret || '')).sort().join(',') + '#' + (d.indstillinger.opdateret || '');
+}
+function b64url(bytes) {
+  let s = ''; bytes.forEach((b) => { s += String.fromCharCode(b); });
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/* ============ Eksempeldata ============ */
+function indlaesEksempel() {
+  const d0 = view.idag;
+  const D = (n) => PP.plusDage(d0, n);
+  const np = (n) => { try { return PP.naestePrintdag(D(n), kal()); } catch (e) { return D(n + 1); } };
+  const J = ['Anne Holm', 'Mikkel Brandt', 'Sara Lund', 'Jonas Friis', 'Line Kjær'];
+  const eks = [
+    { arbejdsrubrik: 'Byrådet om ny skolestruktur', journalister: [J[0]], kommune: 'Næstved', leveringDato: D(0), leveringTid: '14:00', omfangForventet: 900, produktionsstatus: 'I gang', online: true, onlineDato: D(0), onlineTid: '18:00', udgivelsesstatus: 'Planlagt', print: true, printDato: np(0) },
+    { arbejdsrubrik: 'Trafikuheld på Ringstedvej', rubrik: 'To kørt på hospitalet efter uheld', journalister: [J[1]], kommune: 'Næstved', artikelId: '10483921', leveringDato: D(0), leveringTid: '09:30', omfangFaktisk: 420, produktionsstatus: 'Færdig', online: true, onlineDato: D(0), onlineTid: '10:15', udgivelsesstatus: 'Udgivet', print: true, printDato: np(0) },
+    { arbejdsrubrik: 'Portræt: Faxe-bager fylder 90', journalister: [J[2]], kommune: 'Faxe', leveringDato: D(0), leveringTid: '16:00', omfangForventet: 1200, produktionsstatus: 'Planlagt', print: true, printDato: np(0) },
+    { arbejdsrubrik: 'Lukning af svømmehal', journalister: [J[3], J[4]], kommune: 'Slagelse', leveringDato: D(1), leveringTid: '12:00', omfangForventet: 1500, produktionsstatus: 'Planlagt', online: true, onlineDato: D(1), onlineTid: '06:00', udgivelsesstatus: 'Planlagt', print: true, printDato: np(1) },
+    { arbejdsrubrik: 'Julemarked i Sorø', journalister: [J[4]], kommune: 'Sorø', leveringDato: D(1), leveringTid: '15:00', omfangForventet: 600, produktionsstatus: 'Idé', print: true, printDato: np(1) },
+    { arbejdsrubrik: 'Ny cykelsti langs Ulvsund', journalister: [J[2]], kommune: 'Vordingborg', leveringDato: D(2), leveringTid: '11:00', omfangForventet: 800, produktionsstatus: 'Planlagt', online: true, onlineDato: D(2), onlineTid: '07:00', udgivelsesstatus: 'Planlagt', print: true, printDato: np(2) },
+    { arbejdsrubrik: 'Håndbold: derby i Arena Næstved', journalister: [J[1]], kommune: 'Næstved', leveringDato: D(2), leveringTid: '21:30', omfangForventet: 700, produktionsstatus: 'Planlagt', online: true, onlineDato: D(2), onlineTid: '21:45', udgivelsesstatus: 'Planlagt', print: true, printDato: np(2) },
+    { arbejdsrubrik: 'Boligpriser i Faxe stiger', journalister: [J[3]], kommune: 'Faxe', leveringDato: D(3), leveringTid: '13:00', omfangForventet: 1000, produktionsstatus: 'Idé', online: true, onlineDato: D(3), onlineTid: '05:30', udgivelsesstatus: 'Planlagt', print: true, printDato: np(3) }
+  ].map((x) => PP.nyHistorie(Object.assign({ noter: 'Eksempeldata' }, x)));
+  data.historier = data.historier.concat(eks);
+  opdaterIndstillinger((s) => { s.journalister = Array.from(new Set((s.journalister || []).concat(J))).sort((a, b) => a.localeCompare(b, 'da')); });
+  const dlg = $('#indstillinger'); if (dlg.open) dlg.close();
+  visToast('Eksempeldata er indlæst – historierne har noten „Eksempeldata“');
+}
+
+/* ============ Start ============ */
+laesURL();
+render();
+(async () => {
+  await Dropbox.modtagKode();
+  laesURL();
+  if (Dropbox.forbundet()) { Dropbox.visStatus('arbejder', 'Henter fra Dropbox…'); Dropbox.synk(false, false); }
+  render();
+})();
+
+// Følg dags dato hen over midnat, og hent andres ændringer
+setInterval(() => {
+  const t = PP.iDag();
+  if (t !== view.idag) {
+    const fulgte = view.start === view.idag;
+    view.idag = t;
+    if (fulgte) view.start = t;
+    skrivURL(); render();
+  }
+}, 30000);
+setInterval(() => { if (document.visibilityState === 'visible' && Dropbox.forbundet()) Dropbox.synk(false, false); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Dropbox.forbundet()) Dropbox.synk(false, false); });
+window.addEventListener('storage', (e) => { if (e.key === LS_DATA) { data = normaliserData(hent(LS_DATA, null)); render(); } });
+window.addEventListener('resize', () => { const m = erMobil(); if (m !== window.__ppMobil) { window.__ppMobil = m; render(); } });
+window.__ppMobil = erMobil();
+})();
+</script>
+<script src="/nav/nav.js" defer></script>
+</body>
+</html>

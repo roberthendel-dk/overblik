@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Produktionsplan – tests</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 0; background: #f6f6f3; color: #1a1c1e; }
+  header { padding: 18px 24px; border-bottom: 2px solid #1a1c1e; background: #fff; }
+  h1 { font: 700 24px/1.1 Charter, Georgia, serif; margin: 0 0 4px; }
+  #resume { font-weight: 600; }
+  #resume.ok { color: #2f6b3f; } #resume.fejl { color: #a8261e; }
+  ol { margin: 0; padding: 16px 24px 24px 56px; }
+  li { padding: 4px 0; border-bottom: 1px solid #e7e7e3; }
+  li.fejl { color: #a8261e; }
+  li .m { display: block; font-size: 12.5px; }
+  .tag { display: inline-block; width: 44px; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tests af kernemodulet</h1>
+  <div id="resume">Kører…</div>
+</header>
+<ol id="liste"></ol>
+<script src="kerne.js"></script>
+<script src="tests.js"></script>
+<script>
+  const res = PPTest.koer(PP);
+  const ok = res.filter((r) => r.ok).length;
+  const el = document.getElementById('resume');
+  el.textContent = ok === res.length ? 'Alle ' + res.length + ' tests bestået' : (res.length - ok) + ' af ' + res.length + ' tests fejlede';
+  el.className = ok === res.length ? 'ok' : 'fejl';
+  document.getElementById('liste').innerHTML = res.map((r) =>
+    '<li class="' + (r.ok ? 'ok' : 'fejl') + '"><span class="tag">' + (r.ok ? 'OK' : 'FEJL') + '</span>' +
+    r.navn.replace(/</g, '&lt;') + (r.fejl ? '<span class="m">' + r.fejl.replace(/</g, '&lt;') + '</span>' : '') + '</li>').join('');
+</script>
+</body>
+</html>

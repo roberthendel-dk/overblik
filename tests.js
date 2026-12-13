@@ -1,0 +1,185 @@
+/*
+ * Automatiske tests af kernemodulet. Køres af test.html i browseren
+ * (og kan også køres i Node: node -e "require('./tests.js').koer(require('./kerne.js'))").
+ */
+(function (root) {
+  'use strict';
+
+  function test(PP) {
+    const T = [];
+    const t = (navn, fn) => T.push({ navn, fn });
+    const lig = (a, b, besked) => {
+      const A = JSON.stringify(a), B = JSON.stringify(b);
+      if (A !== B) throw new Error((besked ? besked + ': ' : '') + 'forventede ' + B + ', fik ' + A);
+    };
+    const kal = (fn) => { const k = PP.standardKalender(); if (fn) fn(k); return k; };
+
+    // --- Datoer og firedagesoverblik ---
+    t('Startdato tor. 31/12 2026 giver 31/12, 1/1, 2/1 og søn. 3/1 2027', () => {
+      lig(PP.dageFra('2026-12-31', 4), ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+      lig(PP.ugedag('2026-12-31'), 4, 'torsdag');
+      lig(PP.ugedag('2027-01-03'), 0, 'søndag');
+    });
+    t('Ugeskifte: lør. 12/12 2026 → 12, 13, 14, 15', () => {
+      lig(PP.dageFra('2026-12-12', 4), ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15']);
+    });
+    t('Månedsskifte: 29/11 2026 → 29, 30, 1/12, 2/12', () => {
+      lig(PP.dageFra('2026-11-29', 4), ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);
+    });
+    t('Skudår: 28/2 2028 → 28/2, 29/2, 1/3, 2/3', () => {
+      lig(PP.dageFra('2028-02-28', 4), ['2028-02-28', '2028-02-29', '2028-03-01', '2028-03-02']);
+      lig(PP.dageFra('2027-02-27', 3), ['2027-02-27', '2027-02-28', '2027-03-01'], 'ikke skudår');
+    });
+    t('Sommertid starter 28/3 2027 – ingen dobbelte eller manglende dage', () => {
+      lig(PP.dageFra('2027-03-27', 4), ['2027-03-27', '2027-03-28', '2027-03-29', '2027-03-30']);
+    });
+    t('Sommertid slutter 31/10 2027 – ingen dobbelte eller manglende dage', () => {
+      lig(PP.dageFra('2027-10-30', 4), ['2027-10-30', '2027-10-31', '2027-11-01', '2027-11-02']);
+    });
+    t('Et helt år frem giver 365 forskellige datoer i rækkefølge', () => {
+      let d = '2027-01-01'; const set = new Set();
+      for (let i = 0; i < 365; i++) { set.add(d); const n = PP.plusDage(d, 1); if (n <= d) throw new Error('ikke stigende ved ' + d); d = n; }
+      lig(set.size, 365); lig(d, '2028-01-01');
+    });
+    t('Bladring: én dag, fire dage og tilbage', () => {
+      lig(PP.plusDage('2026-12-13', 1), '2026-12-14');
+      lig(PP.plusDage('2026-12-13', -1), '2026-12-12');
+      lig(PP.plusDage('2026-12-30', 4), '2027-01-03');
+      lig(PP.plusDage('2027-01-02', -4), '2026-12-29');
+    });
+    t('"I dag" følger dansk tid omkring midnat', () => {
+      // 23:30 UTC den 13/12 er 00:30 dansk tid den 14/12
+      lig(PP.iDag(new Date(Date.UTC(2026, 11, 13, 23, 30))), '2026-12-14');
+      lig(PP.iDag(new Date(Date.UTC(2026, 11, 13, 22, 30))), '2026-12-13');
+      // sommertid: 22:30 UTC den 30/6 er 00:30 den 1/7
+      lig(PP.iDag(new Date(Date.UTC(2027, 5, 30, 22, 30))), '2027-07-01');
+    });
+    t('Dagsnavne og dansk formatering', () => {
+      lig(PP.dagsNavn('2026-12-13', '2026-12-13'), 'I dag');
+      lig(PP.dagsNavn('2026-12-14', '2026-12-13'), 'I morgen');
+      lig(PP.dagsNavn('2026-12-15', '2026-12-13'), 'I overmorgen');
+      lig(PP.dagsNavn('2026-12-16', '2026-12-13'), 'Onsdag');
+      lig(PP.formatLang('2026-12-14'), 'Mandag 14. december');
+      lig(PP.ugenummer('2026-12-14'), 51);
+      lig(PP.ugenummer('2027-01-01'), 53, '1/1 2027 ligger i uge 53 af 2026');
+      lig(PP.ugenummer('2027-01-04'), 1);
+    });
+
+    // --- Udgivelseskalender ---
+    t('Standard: mandag–lørdag er printdage, søndag ikke', () => {
+      lig(PP.dageFra('2026-12-13', 7).map((d) => PP.erPrintdag(d, kal())), [false, true, true, true, true, true, true]);
+    });
+    t('Næste printdag fra lør. 2/1 2027 er man. 4/1', () => {
+      lig(PP.naestePrintdag('2027-01-02', kal()), '2027-01-04');
+    });
+    t('Næste printdag fra søndag er mandag', () => {
+      lig(PP.naestePrintdag('2026-12-13', kal()), '2026-12-14');
+    });
+    t('Med 25. og 26/12 uden papiravis: fra tor. 24/12 2026 → man. 28/12', () => {
+      const k = kal((k) => { k.udenPapiravis.push({ dato: '2026-12-25', note: 'Juledag' }, { dato: '2026-12-26', note: '2. juledag' }); });
+      lig(PP.erPrintdag('2026-12-26', k), false);
+      lig(PP.naestePrintdag('2026-12-24', k), '2026-12-28');
+      lig(PP.printdagNote('2026-12-26', k), '2. juledag');
+    });
+    t('Ekstra udgivelse gør en søndag til printdag', () => {
+      const k = kal((k) => { k.ekstraUdgivelser.push({ dato: '2026-12-20', note: 'Særudgave' }); });
+      lig(PP.erPrintdag('2026-12-20', k), true);
+      lig(PP.naestePrintdag('2026-12-19', k), '2026-12-20');
+    });
+    t('Ekstra udgivelse vinder over dato uden papiravis', () => {
+      const k = kal((k) => { k.udenPapiravis.push({ dato: '2026-12-26' }); k.ekstraUdgivelser.push({ dato: '2026-12-26' }); });
+      lig(PP.erPrintdag('2026-12-26', k), true);
+    });
+    t('Fravalgt ugedag (lørdag) springes over', () => {
+      const k = kal((k) => { k.ugedage[6] = false; });
+      lig(PP.naestePrintdag('2026-12-18', k), '2026-12-21');
+    });
+    t('Ingen printdage giver en tydelig fejl i stedet for en uendelig løkke', () => {
+      const k = kal((k) => { k.ugedage = [false, false, false, false, false, false, false]; });
+      let fejl = null;
+      try { PP.naestePrintdag('2026-12-13', k); } catch (e) { fejl = e; }
+      if (!fejl) throw new Error('forventede en fejl');
+    });
+    t('Kommende printdage springer søndag over', () => {
+      lig(PP.kommendePrintdage('2026-12-12', 3, kal()), ['2026-12-12', '2026-12-14', '2026-12-15']);
+    });
+    t('Påskedag og helligdage', () => {
+      lig(PP.paaskedag(2027), '2027-03-28');
+      lig(PP.paaskedag(2026), '2026-04-05');
+      const h = PP.danskeHelligdage(2027);
+      const find = (n) => h.find((x) => x.note === n).dato;
+      lig(find('Langfredag'), '2027-03-26');
+      lig(find('Kristi himmelfartsdag'), '2027-05-06');
+      lig(find('2. pinsedag'), '2027-05-17');
+    });
+
+    // --- Sideforbrug ---
+    t('Sideforbrug og formatering med én decimal', () => {
+      lig(PP.fmtSider(PP.sideforbrug(1275, 850)), '1,5');
+      lig(PP.fmtSider(PP.sideforbrug(0, 850)), '0,0');
+      lig(PP.ordtal({ omfangForventet: 600, omfangFaktisk: '' }), { ord: 600, faktisk: false });
+      lig(PP.ordtal({ omfangForventet: 600, omfangFaktisk: 720 }), { ord: 720, faktisk: true });
+    });
+
+    // --- Artikel-id ---
+    t('Rent id, DrPublish-URL og sn.dk-URL giver samme id', () => {
+      lig(PP.udtraekArtikelId('12345678'), '12345678');
+      lig(PP.udtraekArtikelId(' 12345678 '), '12345678');
+      lig(PP.udtraekArtikelId('https://sndk.drpublish.aptoma.no/#write?id=12345678'), '12345678');
+      lig(PP.udtraekArtikelId('https://sn.dk/article/12345678'), '12345678');
+      lig(PP.udtraekArtikelId('https://sn.dk/article/12345678?utm=x'), '12345678');
+    });
+    t('Ugyldigt input giver null', () => {
+      lig(PP.udtraekArtikelId(''), null);
+      lig(PP.udtraekArtikelId('https://example.com/123'), null);
+      lig(PP.udtraekArtikelId('<script>'), null);
+      lig(PP.udtraekArtikelId('https://sndk.drpublish.aptoma.no/#write'), null);
+    });
+    t('Begge links bygges korrekt ud fra id', () => {
+      lig(PP.artikelLink(PP.STANDARD_LINKS.rediger, '12345678'), 'https://sndk.drpublish.aptoma.no/#write?id=12345678');
+      lig(PP.artikelLink(PP.STANDARD_LINKS.artikel, '12345678'), 'https://sn.dk/article/12345678');
+    });
+
+    // --- Excel og fletning ---
+    t('Excel-rækker: frem og tilbage uden tab', () => {
+      const ind = PP.standardIndstillinger();
+      ind.kalender.udenPapiravis.push({ dato: '2026-12-25', note: 'Juledag' });
+      ind.kalender.ekstraUdgivelser.push({ dato: '2026-12-20', note: 'Særudgave' });
+      ind.journalister = ['Anna', 'Bo'];
+      const h = PP.nyHistorie({ id: 'x1', arbejdsrubrik: 'Test', journalister: ['Anna', 'Bo'], kommune: 'Faxe',
+        artikelId: '123', leveringDato: '2026-12-13', leveringTid: '14:00', omfangForventet: 600,
+        print: true, printDato: '2026-12-14', online: true, onlineDato: '2026-12-13', onlineTid: '18:00', opdateret: '2026-12-13T10:00:00Z' });
+      const ud = PP.fraArk(PP.tilArk({ historier: [h], indstillinger: ind }));
+      lig(ud.historier[0], h);
+      lig(ud.indstillinger.kalender, ind.kalender);
+      lig(ud.indstillinger.journalister, ['Anna', 'Bo']);
+    });
+    t('Datoer redigeret i Excel (serienummer og dd-mm-åååå) læses korrekt', () => {
+      lig(PP.normaliserDato(46370), '2026-12-14');
+      lig(PP.normaliserDato('14-12-2026'), '2026-12-14');
+      lig(PP.normaliserDato('14.12.2026'), '2026-12-14');
+      lig(PP.normaliserDato('31-02-2026'), '');
+      lig(PP.normaliserTid(0.5), '12:00');
+      lig(PP.normaliserTid('9:05'), '09:05');
+    });
+    t('Fletning: nyeste version af hver historie vinder', () => {
+      const a = { historier: [{ id: '1', arbejdsrubrik: 'gammel', opdateret: '2026-12-13T08:00:00Z' }, { id: '2', opdateret: '1' }], indstillinger: { opdateret: '2026-12-13T09:00:00Z', ordPrSide: 800 } };
+      const b = { historier: [{ id: '1', arbejdsrubrik: 'ny', opdateret: '2026-12-13T09:00:00Z' }, { id: '3', opdateret: '1' }], indstillinger: { opdateret: '2026-12-13T08:00:00Z', ordPrSide: 900 } };
+      const f = PP.flet(a, b);
+      lig(f.historier.length, 3);
+      lig(f.historier.find((h) => h.id === '1').arbejdsrubrik, 'ny');
+      lig(f.indstillinger.ordPrSide, 800);
+    });
+
+    return T;
+  }
+
+  function koer(PP) {
+    return test(PP).map(({ navn, fn }) => {
+      try { fn(); return { navn, ok: true }; } catch (e) { return { navn, ok: false, fejl: e.message }; }
+    });
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = { koer };
+  else root.PPTest = { koer };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

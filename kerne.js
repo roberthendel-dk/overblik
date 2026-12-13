@@ -1,0 +1,444 @@
+/*
+ * Produktionsplan – kernemodul
+ * Rene funktioner uden DOM: datoer, udgivelseskalender, artikel-id, Excel-rækker og fletning.
+ * Bruges af index.html og test.html i browseren og kan også køres i Node (module.exports).
+ */
+(function (root) {
+  'use strict';
+
+  const TZ = 'Europe/Copenhagen';
+
+  // ---------- DATOER ----------
+  // En dato er altid en streng 'YYYY-MM-DD'. Al regning sker i UTC på kalenderdatoen,
+  // så tidszone og sommertid aldrig kan flytte en dag.
+  const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+  function erGyldigDato(s) {
+    if (typeof s !== 'string') return false;
+    const m = ISO_RE.exec(s);
+    if (!m) return false;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+  }
+
+  function tilUTC(s) {
+    const m = ISO_RE.exec(s);
+    if (!m) throw new Error('Ugyldig dato: ' + s);
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  }
+
+  function fraUTC(ms) {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
+  }
+
+  function lav(aar, maaned, dag) {
+    return fraUTC(Date.UTC(aar, maaned - 1, dag));
+  }
+
+  function plusDage(s, n) {
+    return fraUTC(tilUTC(s) + n * 86400000);
+  }
+
+  function forskelDage(a, b) {
+    return Math.round((tilUTC(b) - tilUTC(a)) / 86400000);
+  }
+
+  /** 0 = søndag, 1 = mandag … 6 = lørdag */
+  function ugedag(s) {
+    return new Date(tilUTC(s)).getUTCDay();
+  }
+
+  /** Dags dato i dansk tid. nu kan angives til test. */
+  function iDag(nu) {
+    const f = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+    return f.format(nu || new Date());
+  }
+
+  /** ISO-ugenummer */
+  function ugenummer(s) {
+    const d = new Date(tilUTC(s));
+    const dag = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dag);
+    const aarStart = Date.UTC(d.getUTCFullYear(), 0, 1);
+    return Math.ceil(((d.getTime() - aarStart) / 86400000 + 1) / 7);
+  }
+
+  const UGEDAGE = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];
+  const UGEDAGE_KORT = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
+  const MAANEDER = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august',
+    'september', 'oktober', 'november', 'december'];
+
+  const stort = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+  /** "Mandag 14. december" */
+  function formatLang(s, medAar) {
+    const d = new Date(tilUTC(s));
+    let t = stort(UGEDAGE[d.getUTCDay()]) + ' ' + d.getUTCDate() + '. ' + MAANEDER[d.getUTCMonth()];
+    if (medAar) t += ' ' + d.getUTCFullYear();
+    return t;
+  }
+
+  /** "man. 14/12" */
+  function formatKort(s) {
+    const d = new Date(tilUTC(s));
+    return UGEDAGE_KORT[d.getUTCDay()] + '. ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1);
+  }
+
+  /** Relativ betegnelse i forhold til i dag, ellers ugedag og dato */
+  function dagsNavn(s, idag) {
+    const n = forskelDage(idag, s);
+    if (n === 0) return 'I dag';
+    if (n === 1) return 'I morgen';
+    if (n === 2) return 'I overmorgen';
+    if (n === -1) return 'I går';
+    return stort(UGEDAGE[ugedag(s)]);
+  }
+
+  /** Fire (eller n) sammenhængende kalenderdage fra start */
+  function dageFra(start, n) {
+    const ud = [];
+    for (let i = 0; i < (n || 4); i++) ud.push(plusDage(start, i));
+    return ud;
+  }
+
+  /** Normaliserer datoer fra Excel: ISO-tekst, Excel-serienummer, Date eller dansk dd-mm-åååå */
+  function normaliserDato(v) {
+    if (v === null || v === undefined || v === '') return '';
+    if (v instanceof Date && !isNaN(v)) return fraUTC(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()));
+    if (typeof v === 'number' && isFinite(v)) return fraUTC(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+    const s = String(v).trim();
+    if (erGyldigDato(s)) return s;
+    const m = /^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})$/.exec(s);
+    if (m) {
+      const iso = m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+      return erGyldigDato(iso) ? iso : '';
+    }
+    return '';
+  }
+
+  /** Normaliserer klokkeslæt: '9:5' → '09:05', Excel-brøkdel → 'HH:MM' */
+  function normaliserTid(v) {
+    if (v === null || v === undefined || v === '') return '';
+    if (typeof v === 'number' && isFinite(v)) {
+      const min = Math.round((v % 1) * 1440);
+      return String(Math.floor(min / 60) % 24).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+    }
+    const m = /^(\d{1,2})[:.](\d{2})/.exec(String(v).trim());
+    if (!m || +m[1] > 23 || +m[2] > 59) return '';
+    return m[1].padStart(2, '0') + ':' + m[2];
+  }
+
+  // ---------- UDGIVELSESKALENDER ----------
+  /**
+   * kalender = {
+   *   ugedage: [søn, man, tir, ons, tor, fre, lør] som booleans,
+   *   udenPapiravis: [{ dato, note }],
+   *   ekstraUdgivelser: [{ dato, note }]
+   * }
+   */
+  function standardKalender() {
+    return { ugedage: [false, true, true, true, true, true, true], udenPapiravis: [], ekstraUdgivelser: [] };
+  }
+
+  function find(liste, dato) {
+    return (liste || []).find((x) => x.dato === dato) || null;
+  }
+
+  /** Den eneste funktion, der afgør, om der udkommer en papiravis */
+  function erPrintdag(dato, kalender) {
+    const k = kalender || standardKalender();
+    if (find(k.ekstraUdgivelser, dato)) return true;
+    if (find(k.udenPapiravis, dato)) return false;
+    return !!k.ugedage[ugedag(dato)];
+  }
+
+  /** Forklaring på en dag uden papiravis (note eller ugedag) */
+  function printdagNote(dato, kalender) {
+    const k = kalender || standardKalender();
+    const e = find(k.ekstraUdgivelser, dato);
+    if (e) return e.note || 'Ekstra udgivelse';
+    const u = find(k.udenPapiravis, dato);
+    if (u) return u.note || '';
+    return '';
+  }
+
+  /** Første printdag EFTER fraDato. Kaster fejl efter 60 dage uden printdag. */
+  function naestePrintdag(fraDato, kalender) {
+    let d = fraDato;
+    for (let i = 0; i < 60; i++) {
+      d = plusDage(d, 1);
+      if (erPrintdag(d, kalender)) return d;
+    }
+    throw new Error('Ingen papiravis de næste 60 dage – tjek udgivelsesdagene i indstillingerne.');
+  }
+
+  /** Første printdag fra og med dato */
+  function printdagFraOgMed(dato, kalender) {
+    return erPrintdag(dato, kalender) ? dato : naestePrintdag(dato, kalender);
+  }
+
+  /** Liste over de næste n printdage fra og med dato */
+  function kommendePrintdage(fra, antal, kalender) {
+    const ud = [];
+    let d = plusDage(fra, -1);
+    for (let i = 0; i < antal; i++) {
+      try { d = naestePrintdag(d, kalender); } catch (e) { break; }
+      ud.push(d);
+    }
+    return ud;
+  }
+
+  /** Påskedag (gregoriansk, anonym algoritme) */
+  function paaskedag(aar) {
+    const a = aar % 19, b = Math.floor(aar / 100), c = aar % 100;
+    const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const maaned = Math.floor((h + l - 7 * m + 114) / 31);
+    const dag = ((h + l - 7 * m + 114) % 31) + 1;
+    return lav(aar, maaned, dag);
+  }
+
+  /** Forslag til danske helligdage og typiske fridage for et år */
+  function danskeHelligdage(aar) {
+    const p = paaskedag(aar);
+    const liste = [
+      { dato: lav(aar, 1, 1), note: 'Nytårsdag' },
+      { dato: plusDage(p, -3), note: 'Skærtorsdag' },
+      { dato: plusDage(p, -2), note: 'Langfredag' },
+      { dato: p, note: 'Påskedag' },
+      { dato: plusDage(p, 1), note: '2. påskedag' },
+      { dato: plusDage(p, 39), note: 'Kristi himmelfartsdag' },
+      { dato: plusDage(p, 49), note: 'Pinsedag' },
+      { dato: plusDage(p, 50), note: '2. pinsedag' },
+      { dato: lav(aar, 6, 5), note: 'Grundlovsdag', uofficiel: true },
+      { dato: lav(aar, 12, 24), note: 'Juleaftensdag', uofficiel: true },
+      { dato: lav(aar, 12, 25), note: 'Juledag' },
+      { dato: lav(aar, 12, 26), note: '2. juledag' },
+      { dato: lav(aar, 12, 31), note: 'Nytårsaftensdag', uofficiel: true }
+    ];
+    return liste.sort((a, b) => (a.dato < b.dato ? -1 : 1));
+  }
+
+  // ---------- SIDEFORBRUG ----------
+  function sideforbrug(ord, ordPrSide) {
+    const o = Number(ord) || 0;
+    const s = Number(ordPrSide) || 850;
+    return o / s;
+  }
+
+  /** "1,5" – én decimal, dansk komma */
+  function fmtSider(n) {
+    return (Math.round(n * 10) / 10).toFixed(1).replace('.', ',');
+  }
+
+  // ---------- ARTIKEL-ID ----------
+  const STANDARD_LINKS = {
+    rediger: 'https://sndk.drpublish.aptoma.no/#write?id=[ID]',
+    artikel: 'https://sn.dk/article/[ID]'
+  };
+
+  /**
+   * Trækker artikel-id ud af et rent id, en DrPublish-URL eller en sn.dk-URL.
+   * Returnerer null, hvis der ikke kan findes et gyldigt id.
+   */
+  function udtraekArtikelId(input) {
+    if (input === null || input === undefined) return null;
+    const s = String(input).replace(/\s+/g, '');
+    if (!s) return null;
+    let m = /drpublish\.aptoma\.no\/?#write\?(?:[^#]*&)?id=([^&#/]+)/i.exec(s);
+    if (m) return gyldigtId(decodeURIComponent(m[1]));
+    m = /sn\.dk\/article\/([^/?#&]+)/i.exec(s);
+    if (m) return gyldigtId(decodeURIComponent(m[1]));
+    if (/[/:?#=&]/.test(s)) return null; // en URL, vi ikke kender
+    return gyldigtId(s);
+  }
+
+  function gyldigtId(id) {
+    return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : null;
+  }
+
+  function artikelLink(skabelon, id) {
+    return String(skabelon).split('[ID]').join(encodeURIComponent(id));
+  }
+
+  // ---------- DATA ----------
+  const KOMMUNER = ['Faxe', 'Næstved', 'Slagelse', 'Sorø', 'Vordingborg'];
+  const PRODUKTIONSSTATUS = ['Idé', 'Planlagt', 'I gang', 'Leveret', 'Redigeret', 'Færdig'];
+  const UDGIVELSESSTATUS = ['Planlagt', 'Klar til udgivelse', 'Udgivet', 'Udskudt'];
+
+  function nytId() {
+    if (root.crypto && root.crypto.randomUUID) return root.crypto.randomUUID();
+    return 'h-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function standardIndstillinger() {
+    const sidemaal = {};
+    KOMMUNER.forEach((k) => { sidemaal[k] = [0, 3, 3, 3, 3, 3, 4]; });
+    return {
+      kalender: standardKalender(),
+      ordPrSide: 850,
+      sidemaal, // pr. kommune: [søn, man … lør]
+      kommuner: KOMMUNER.slice(),
+      journalister: [],
+      links: Object.assign({}, STANDARD_LINKS),
+      opdateret: ''
+    };
+  }
+
+  function nyHistorie(felter) {
+    return Object.assign({
+      id: nytId(),
+      arbejdsrubrik: '',
+      rubrik: '',
+      journalister: [],
+      kommune: '',
+      artikelId: '',
+      leveringDato: '',
+      leveringTid: '',
+      omfangForventet: '',
+      omfangFaktisk: '',
+      produktionsstatus: 'Planlagt',
+      online: false,
+      onlineDato: '',
+      onlineTid: '',
+      udgivelsesstatus: 'Planlagt',
+      print: false,
+      printDato: '',
+      noter: '',
+      opdateret: new Date().toISOString(),
+      slettet: false
+    }, felter || {});
+  }
+
+  /** Ordtal der bruges til print: faktisk hvis kendt, ellers forventet */
+  function ordtal(h) {
+    const f = Number(h.omfangFaktisk);
+    if (h.omfangFaktisk !== '' && h.omfangFaktisk !== null && !isNaN(f) && f > 0) return { ord: f, faktisk: true };
+    const e = Number(h.omfangForventet);
+    return { ord: isNaN(e) ? 0 : e, faktisk: false };
+  }
+
+  /** Fletter to datasæt: nyeste version af hver historie vinder; indstillinger som helhed */
+  function flet(a, b) {
+    const map = new Map();
+    [a, b].forEach((d) => (d && d.historier || []).forEach((h) => {
+      const x = map.get(h.id);
+      if (!x || (h.opdateret || '') > (x.opdateret || '')) map.set(h.id, h);
+    }));
+    const ia = a && a.indstillinger, ib = b && b.indstillinger;
+    let ind = ia || ib;
+    if (ia && ib) ind = (ib.opdateret || '') > (ia.opdateret || '') ? ib : ia;
+    return { historier: Array.from(map.values()), indstillinger: ind || standardIndstillinger() };
+  }
+
+  // ---------- EXCEL-RÆKKER ----------
+  const KOLONNER = [
+    ['id', 'Id'], ['arbejdsrubrik', 'Arbejdsrubrik'], ['rubrik', 'Rubrik'],
+    ['journalister', 'Journalister'], ['kommune', 'Kommune'], ['artikelId', 'Artikel-id'],
+    ['leveringDato', 'Leveringsdato'], ['leveringTid', 'Færdigtidspunkt'],
+    ['omfangForventet', 'Forventet ordtal'], ['omfangFaktisk', 'Faktisk ordtal'],
+    ['produktionsstatus', 'Produktionsstatus'],
+    ['online', 'Online'], ['onlineDato', 'Onlinedato'], ['onlineTid', 'Onlinetidspunkt'],
+    ['udgivelsesstatus', 'Udgivelsesstatus'],
+    ['print', 'Print'], ['printDato', 'Printdato'],
+    ['noter', 'Noter'], ['opdateret', 'Opdateret'], ['slettet', 'Slettet']
+  ];
+
+  const jaNej = (b) => (b ? 'ja' : 'nej');
+  const fraJaNej = (v) => v === true || /^(ja|true|1|x)$/i.test(String(v || '').trim());
+
+  /** Datasæt → { Historier, Printkalender, Indstillinger } som rækker (array af arrays) */
+  function tilArk(data) {
+    const historier = [KOLONNER.map((k) => k[1])];
+    (data.historier || []).forEach((h) => {
+      historier.push(KOLONNER.map(([f]) => {
+        const v = h[f];
+        if (f === 'journalister') return (v || []).join('; ');
+        if (f === 'online' || f === 'print' || f === 'slettet') return jaNej(v);
+        return v === undefined || v === null ? '' : v;
+      }));
+    });
+    const ind = data.indstillinger || standardIndstillinger();
+    const kal = [['Dato', 'Type', 'Note']];
+    (ind.kalender.udenPapiravis || []).forEach((x) => kal.push([x.dato, 'Ingen papiravis', x.note || '']));
+    (ind.kalender.ekstraUdgivelser || []).forEach((x) => kal.push([x.dato, 'Ekstra udgivelse', x.note || '']));
+    const rest = Object.assign({}, ind);
+    rest.kalender = { ugedage: ind.kalender.ugedage };
+    const indst = [['Nøgle', 'Værdi']];
+    Object.keys(rest).forEach((k) => indst.push([k, JSON.stringify(rest[k])]));
+    return { Historier: historier, Printkalender: kal, Indstillinger: indst };
+  }
+
+  /** { Historier, Printkalender, Indstillinger } som rækker → datasæt */
+  function fraArk(ark) {
+    const ind = standardIndstillinger();
+    (ark.Indstillinger || []).slice(1).forEach(([k, v]) => {
+      if (!k) return;
+      try { ind[k] = JSON.parse(v); } catch (e) { /* spring over */ }
+    });
+    ind.kalender = Object.assign(standardKalender(), ind.kalender || {});
+    ind.kalender.udenPapiravis = [];
+    ind.kalender.ekstraUdgivelser = [];
+    (ark.Printkalender || []).slice(1).forEach(([d, type, note]) => {
+      const dato = normaliserDato(d);
+      if (!dato) return;
+      const liste = /ekstra/i.test(type || '') ? ind.kalender.ekstraUdgivelser : ind.kalender.udenPapiravis;
+      liste.push({ dato, note: note ? String(note) : '' });
+    });
+    ind.links = Object.assign({}, STANDARD_LINKS, ind.links || {});
+
+    const rows = ark.Historier || [];
+    const hoved = (rows[0] || []).map((x) => String(x || '').trim());
+    const idx = {};
+    KOLONNER.forEach(([f, navn]) => { idx[f] = hoved.indexOf(navn); });
+    const historier = [];
+    rows.slice(1).forEach((r) => {
+      if (!r || r.every((c) => c === '' || c === null || c === undefined)) return;
+      const g = (f) => (idx[f] >= 0 ? r[idx[f]] : '');
+      const h = nyHistorie({
+        id: String(g('id') || '') || nytId(),
+        arbejdsrubrik: String(g('arbejdsrubrik') || ''),
+        rubrik: String(g('rubrik') || ''),
+        journalister: String(g('journalister') || '').split(/[;,]/).map((s) => s.trim()).filter(Boolean),
+        kommune: String(g('kommune') || ''),
+        artikelId: udtraekArtikelId(g('artikelId')) || '',
+        leveringDato: normaliserDato(g('leveringDato')),
+        leveringTid: normaliserTid(g('leveringTid')),
+        omfangForventet: g('omfangForventet') === '' ? '' : Number(g('omfangForventet')) || '',
+        omfangFaktisk: g('omfangFaktisk') === '' ? '' : Number(g('omfangFaktisk')) || '',
+        produktionsstatus: String(g('produktionsstatus') || 'Planlagt'),
+        online: fraJaNej(g('online')),
+        onlineDato: normaliserDato(g('onlineDato')),
+        onlineTid: normaliserTid(g('onlineTid')),
+        udgivelsesstatus: String(g('udgivelsesstatus') || 'Planlagt'),
+        print: fraJaNej(g('print')),
+        printDato: normaliserDato(g('printDato')),
+        noter: String(g('noter') || ''),
+        opdateret: String(g('opdateret') || ''),
+        slettet: fraJaNej(g('slettet'))
+      });
+      historier.push(h);
+    });
+    return { historier, indstillinger: ind };
+  }
+
+  const PP = {
+    TZ, erGyldigDato, plusDage, forskelDage, ugedag, iDag, ugenummer, lav,
+    formatLang, formatKort, dagsNavn, dageFra, normaliserDato, normaliserTid,
+    UGEDAGE, UGEDAGE_KORT, MAANEDER,
+    standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage,
+    paaskedag, danskeHelligdage,
+    sideforbrug, fmtSider,
+    STANDARD_LINKS, udtraekArtikelId, artikelLink,
+    KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS,
+    nytId, standardIndstillinger, nyHistorie, ordtal, flet,
+    KOLONNER, tilArk, fraArk
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = PP;
+  else root.PP = PP;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
