@@ -120,7 +120,22 @@ a { color: var(--blaa); }
 .sek-krop { padding: 0 10px 12px; }
 .sek-krop[hidden] { display: none; }
 .tom { color: var(--grafit); font-size: 13px; padding: 2px 8px 4px; font-style: italic; }
-.ingen-print { color: var(--grafit); font-size: 13px; padding: 12px 18px; font-family: var(--serif); font-style: italic; border-bottom: 1px solid var(--linje); }
+.ingen-print {
+  margin: 12px 12px 14px; min-height: 72px; display: grid; place-items: center; text-align: center;
+  border: 1px dashed var(--linje); border-radius: 2px; color: var(--grafit);
+  font: italic 14px/1.35 var(--serif);
+  background: repeating-linear-gradient(135deg, transparent 0 7px, rgba(26,28,30,.045) 7px 8px);
+}
+.ingen-print small { font-size: 12.5px; }
+/* Printsektionen som et ark papir */
+.sektion.sek-print {
+  margin: 12px 12px 14px; border: 1px solid var(--linje); border-radius: 2px; background: var(--flade);
+  box-shadow: 0 1px 2px rgba(26,28,30,.06), 0 4px 0 -1px var(--flade), 0 4px 0 0 var(--linje);
+}
+.sek-print .sek-knap { padding-left: 12px; padding-right: 12px; }
+.sek-print .sek-krop { padding: 0 6px 10px; }
+.sek-print .kommune { padding-left: 6px; padding-right: 6px; }
+.sek-print .h:hover { background: var(--papir); }
 
 /* Historie-rækker */
 .h {
@@ -158,16 +173,19 @@ a { color: var(--blaa); }
 /* Print pr. kommune med ombrydningsdummy */
 .kommune { padding: 8px 8px 10px; }
 .kommune + .kommune { border-top: 1px solid var(--linje); }
-.kom-hoved { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.kom-hoved { display: flex; align-items: center; gap: 10px; }
 .kom-navn { font-weight: 700; }
-.kom-tal { margin-left: auto; font-size: 12.5px; color: var(--grafit); font-variant-numeric: tabular-nums; }
+.kom-tal { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--grafit); font-variant-numeric: tabular-nums; margin: 1px 0 4px; }
 .kom-diff { font-size: 12.5px; font-weight: 600; }
 .kom-diff.mangler { color: var(--roed); }
+.kom-diff.roligt { color: var(--grafit); }
+.kom-tomme { display: flex; gap: 4px 10px; flex-wrap: wrap; justify-content: space-between; padding: 9px 8px 2px; border-top: 1px solid var(--linje); font-size: 13px; color: var(--grafit); }
+.kom-tomme-lbl { color: var(--blaek); font-weight: 600; }
 .kom-diff.over { color: var(--grafit); }
 .kom-diff.ok { color: var(--groen); }
-.dummy { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0 4px; }
+.dummy { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; margin-left: auto; max-width: 62%; }
 .side {
-  width: 15px; height: 20px; border: 1.5px solid var(--blaek); border-radius: 1px; position: relative; overflow: hidden; background: var(--flade);
+  width: 13px; height: 17px; border: 1.5px solid var(--blaek); border-radius: 1px; position: relative; overflow: hidden; background: var(--flade);
 }
 .side i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--blaek); }
 .side.over { border-style: dashed; border-color: var(--grafit); }
@@ -645,14 +663,23 @@ function renderDag(d, i, hs, journalistFilter) {
     const grupper = printForDag(d, hs);
     const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
     const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
+    const haster = presserendeAviser().includes(d);
     if (erEkstra) maerker += '<span class="maerke ekstra">' + esc(note || 'Ekstra udgivelse') + '</span>';
-    if (mangler > 0.05) maerker += '<span class="maerke mangler">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
+    if (mangler > 0.05) maerker += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
+    const medStof = grupper.filter((g) => g.historier.length);
+    const udenStof = grupper.filter((g) => !g.historier.length);
+    let tommeHTML = '';
+    if (udenStof.length) {
+      const manglerTomme = udenStof.reduce((s, g) => s + g.maal, 0);
+      tommeHTML = '<div class="kom-tomme"><span><span class="kom-tomme-lbl">Intet stof:</span> ' + esc(udenStof.map((g) => g.kommune).join(', ')) + '</span>' +
+        (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
+    }
     printHTML = sektion('print', 'Print', antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
-      grupper.map((g) => renderKommune(g, journalistFilter)).join('') +
+      medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML +
       (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
   } else {
     maerker += '<span class="maerke">Ingen papiravis' + (note ? ' – ' + esc(note) : '') + '</span>';
-    printHTML = '<div class="ingen-print">Ingen papiravis' + (note ? ' (' + esc(note) + ')' : '') + '</div>';
+    printHTML = '<div class="ingen-print"><span>Ingen papiravis' + (note ? '<br><small>' + esc(note) + '</small>' : '') + '</span></div>';
     const fejl = hs.filter((h) => h.print && h.printDato === d);
     if (fejl.length) {
       let naeste = '';
@@ -681,27 +708,33 @@ function renderDag(d, i, hs, journalistFilter) {
     printHTML + '</section>';
 }
 
+/** De to næste papiraviser efter i dag – kun her vises manglende stof i rødt */
+function presserendeAviser() {
+  try { const a = PP.naestePrintdag(view.idag, kal()); return [a, PP.naestePrintdag(a, kal())]; }
+  catch (e) { return []; }
+}
+
 function sektion(type, navn, antal, krop) {
   const foldet = !!ui.foldet[type];
-  return '<div class="sektion"><button type="button" class="sek-knap" data-fold="' + type + '" aria-expanded="' + !foldet + '">' +
+  return '<div class="sektion sek-' + type + '"><button type="button" class="sek-knap" data-fold="' + type + '" aria-expanded="' + !foldet + '">' +
     '<span class="pil" aria-hidden="true">▾</span><span class="sek-titel">' + navn + '</span><span class="sek-antal">' + antal + '</span></button>' +
     '<div class="sek-krop"' + (foldet ? ' hidden' : '') + '>' + krop + '</div></div>';
 }
 
-function renderKommune(g, journalistFilter) {
+function renderKommune(g, journalistFilter, haster) {
   const fyld = Math.max(g.maal, g.sider);
   const antal = Math.min(40, Math.ceil(fyld - 1e-9));
   let dummy = '';
   for (let i = 0; i < antal; i++) {
     const andel = Math.max(0, Math.min(1, g.sider - i));
     const over = !journalistFilter && i >= g.maal;
-    dummy += '<span class="side' + (over ? ' over' : '') + (!over && andel === 0 && !journalistFilter ? ' tomt-maal' : '') + '"><i style="height:' + Math.round(andel * 100) + '%"></i></span>';
+    dummy += '<span class="side' + (over ? ' over' : '') + (haster && !over && andel === 0 && !journalistFilter ? ' tomt-maal' : '') + '"><i style="height:' + Math.round(andel * 100) + '%"></i></span>';
   }
   let diff = '';
   if (!journalistFilter) {
     const d = g.sider - g.maal;
     if (g.maal === 0 && g.sider === 0) diff = '';
-    else if (d < -0.05) diff = '<span class="kom-diff mangler">Mangler ' + PP.fmtSider(-d) + ' side' + (-d > 1.05 ? 'r' : '') + '</span>';
+    else if (d < -0.05) diff = '<span class="kom-diff ' + (haster ? 'mangler' : 'roligt') + '">Mangler ' + PP.fmtSider(-d) + ' side' + (-d > 1.05 ? 'r' : '') + '</span>';
     else if (d > 0.05) diff = '<span class="kom-diff over">' + PP.fmtSider(d) + ' side' + (d > 1.05 ? 'r' : '') + ' for meget</span>';
     else diff = '<span class="kom-diff ok">Sidemål nået</span>';
   }
@@ -711,10 +744,9 @@ function renderKommune(g, journalistFilter) {
     return raekke(h, null, [esc(jListe(h)), fmtOrd(h) ? esc(fmtOrd(h)) : 'Ordtal mangler',
       o.ord ? PP.fmtSider(PP.sideforbrug(o.ord, ind().ordPrSide)) + ' s.' : '', statusHTML(h.produktionsstatus)]);
   }).join('');
-  return '<div class="kommune"><div class="kom-hoved"><span class="kom-navn">' + esc(g.kommune) + '</span>' + diff +
-    '<span class="kom-tal">' + tal + '</span></div>' +
-    (antal ? '<div class="dummy" aria-hidden="true">' + dummy + '</div>' : '') +
-    (rows || '<div class="tom">Intet stof planlagt</div>') + '</div>';
+  return '<div class="kommune"><div class="kom-hoved"><span class="kom-navn">' + esc(g.kommune) + '</span>' +
+    (antal ? '<span class="dummy" aria-hidden="true">' + dummy + '</span>' : '') + '</div>' +
+    '<div class="kom-tal">' + tal + diff + '</div>' + rows + '</div>';
 }
 
 function renderFiltre() {
