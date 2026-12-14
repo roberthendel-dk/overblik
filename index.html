@@ -286,6 +286,11 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 /* Visning: skjul alt, der ændrer data */
 .visning #knapNy, .visning #knapIndstillinger, .visning [data-flyt], .visning #knapGem, .visning #knapSlet,
 .visning #journalistForslag, .visning .dlg-fod [data-luk]:not(.luk) { display: none !important; }
+/* Visning: artikler kan ikke klikkes */
+.visning .h, .visning .h-titel, .visning .ts-knap, .visning .dagbank .h-titel, .visning [data-bank-aabn] { cursor: default; }
+.visning .h-titel, .visning .ts-knap, .visning [data-bank-aabn] { pointer-events: none; }
+.visning .h:hover { outline: none; background: transparent; }
+.visning #findForm, .visning #ovAdvarsler { display: none !important; }
 .visning .hoved h1::after { content: " – visning"; font-weight: 400; color: var(--grafit); font-size: 18px; }
 .ts-linje { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dotted var(--linje); }
 .ts-lbl { font-size: 13px; font-weight: 600; }
@@ -1126,7 +1131,7 @@ function renderBank() {
 $('#knapBank').addEventListener('click', () => { renderBank(); $('#bank').showModal(); });
 $('#bankListe').addEventListener('click', (e) => {
   const b = e.target.closest('[data-bank-aabn]');
-  if (!b) return;
+  if (!b || VISNING) return;
   fraBank = true;
   $('#bank').close();
   aabnKort(b.dataset.bankAabn);
@@ -1203,7 +1208,7 @@ function fyldPrintDatoer(aktuel) {
 }
 
 function aabnKort(id, forvalg) {
-  if (VISNING && !id) return;
+  if (VISNING) return; // visningen åbner ikke historiekort
   const h = id ? findHistorie(id) : null;
   if (id && !h) return;
   kortId = h ? h.id : null;

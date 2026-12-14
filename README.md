@@ -114,7 +114,7 @@ Kolleger, der kun skal se planen, kan bruge en visning, der henter Excel-filen v
 2. Åbn `…/overblik/preview` (eller **Indstillinger › Data og lagring › Opret visningslink**), og sæt linket ind.
 3. Del det visningslink, siden laver. Det har formen `…/overblik/preview/?v=<kode>` og åbner visningen. Dropbox-adressen er kodet, så den ikke kan læses eller kopieres direkte fra linket. Det er ikke kryptering: en teknisk kyndig kan afkode den. Ældre links af formen `?visning=<dropbox-link>` virker stadig.
 
-Visningen viser det samme overblik, men skrivebeskyttet. Man kan bladre, filtrere, åbne historiekort, se artikelbanken og generere overblik. Man kan ikke oprette, rette eller slette, og der er ingen indstillinger. Planen hentes igen hvert andet minut, og når fanen bliver aktiv igen. Visningen gemmer intet i browseren og rører ikke data, der redigeres i samme browser.
+Visningen viser det samme overblik, men skrivebeskyttet. Man kan bladre, filtrere, se artikelbanken og generere overblik, men ikke klikke på en artikel og åbne den. „Find artikel“ findes ikke i visningen. Man kan ikke oprette, rette eller slette, og der er ingen indstillinger. Planen hentes igen hvert andet minut, og når fanen bliver aktiv igen. Visningen gemmer intet i browseren og rører ikke data, der redigeres i samme browser.
 
 Alle med linket kan downloade hele planen. Slet linket i Dropbox for at lukke for adgangen.
 
