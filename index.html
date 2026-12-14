@@ -535,7 +535,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js"></script>
+<script src="kerne.js?v=2026-12-14b"></script>
 <script>
 (function () {
 'use strict';
@@ -946,6 +946,10 @@ $('#knapIndstillinger').addEventListener('click', () => aabnIndstillinger());
 let fraOverblik = false;
 let ovSidst = null;
 function aabnOverblik() {
+  if (typeof PP.lavOverblik !== 'function') {
+    visToast('Siden er kun delvist opdateret. Genindlæs siden (Cmd+Shift+R på Mac, Ctrl+F5 på pc).');
+    return;
+  }
   if (!$('#ovDato').value) {
     let d = view.idag;
     try { d = PP.naestePrintdag(view.idag, kal()); } catch (e) { /* behold i dag */ }

@@ -129,3 +129,7 @@ Testene kan også køres i Node:
 ```
 node -e "const r=require('./tests.js').koer(require('./kerne.js'));console.log(r.filter(x=>x.ok).length+'/'+r.length)"
 ```
+
+## Opdatering af filerne
+
+GitHub Pages og browseren gemmer filerne i op til 10 minutter. Når `kerne.js` eller `tests.js` ændres, skal versionsnummeret i `?v=…` i `index.html` og `test.html` også ændres. Ellers kan browseren blande en ny `index.html` med en gammel `kerne.js`.
