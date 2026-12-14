@@ -290,7 +290,13 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .visning .h, .visning .h-titel, .visning .ts-knap, .visning .dagbank .h-titel, .visning [data-bank-aabn] { cursor: default; }
 .visning .h-titel, .visning .ts-knap, .visning [data-bank-aabn] { pointer-events: none; }
 .visning .h:hover { outline: none; background: transparent; }
-.visning #findForm, .visning #ovAdvarsler { display: none !important; }
+.visning #ovAdvarsler { display: none !important; }
+.find-r { padding: 7px 0; border-top: 1px solid var(--linje-svag); }
+.find-r:first-child { border-top: 0; padding-top: 0; }
+.find-meta { color: var(--grafit); font-size: 12px; margin: 1px 0 3px; }
+.find-links { display: flex; gap: 12px; font-size: 12.5px; }
+.find-links span { color: var(--grafit); }
+.find-info { margin: 0 0 6px; }
 .visning .hoved h1::after { content: " – visning"; font-weight: 400; color: var(--grafit); font-size: 18px; }
 .ts-linje { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dotted var(--linje); }
 .ts-lbl { font-size: 13px; font-weight: 600; }
@@ -424,7 +430,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
   </div>
   <form class="find" id="findForm" role="search">
     <label class="sr" for="findInput">Find artikel</label>
-    <input id="findInput" type="search" placeholder="Find artikel: id eller URL" autocomplete="off">
+    <input id="findInput" type="search" placeholder="Find artikel: rubrik, navn, id eller URL" autocomplete="off">
     <div class="svar" id="findSvar" hidden></div>
   </form>
 </nav>
@@ -1164,20 +1170,38 @@ $('#gitter').addEventListener('touchend', (e) => {
 // Find artikel
 $('#findForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const raa = $('#findInput').value;
+  const raa = $('#findInput').value.trim();
   const svar = $('#findSvar');
+  if (!raa) { svar.hidden = true; return; }
   const id = PP.udtraekArtikelId(raa);
-  if (!raa.trim()) { svar.hidden = true; return; }
-  if (!id) { svar.innerHTML = 'Det ligner ikke et artikel-id eller en URL fra DrPublish eller sn.dk.'; svar.hidden = false; return; }
-  const fund = aktive().filter((h) => h.artikelId === id);
-  if (fund.length === 1) { svar.hidden = true; $('#findInput').value = ''; aabnKort(fund[0].id); return; }
-  if (fund.length > 1) {
-    svar.innerHTML = '<p style="margin:0 0 6px">Id ' + esc(id) + ' bruges af flere historier:</p>' +
-      fund.map((h) => '<div><button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button></div>').join('');
+  // Søg på artikel-id (eller URL), ellers på rubrik, arbejdsrubrik og journalist
+  let fund = id ? aktive().filter((h) => h.artikelId === id) : [];
+  if (!fund.length) {
+    const ord = raa.toLowerCase().split(/\s+/).filter(Boolean);
+    fund = aktive().filter((h) => {
+      const tekst = [h.rubrik, h.arbejdsrubrik, (h.journalister || []).join(' '), h.kommune].join(' ').toLowerCase();
+      return ord.every((o) => tekst.includes(o));
+    }).sort((a, b) => ((b.printDato || b.onlineDato || b.leveringDato || '') > (a.printDato || a.onlineDato || a.leveringDato || '') ? 1 : -1));
+  }
+  if (!VISNING && fund.length === 1 && id) { svar.hidden = true; $('#findInput').value = ''; aabnKort(fund[0].id); return; }
+  if (fund.length) {
+    const vis = fund.slice(0, 8);
+    svar.innerHTML = (fund.length > vis.length ? '<p class="find-info">Viser 8 af ' + fund.length + ' – søg mere præcist.</p>' : '') +
+      vis.map((h) => {
+        const dato = h.printDato ? 'Print ' + PP.formatKort(h.printDato) : h.onlineDato ? 'Online ' + PP.formatKort(h.onlineDato) : h.leveringDato ? 'Leveres ' + PP.formatKort(h.leveringDato) : 'Ingen dato';
+        const red = h.artikelId ? PP.artikelLink(ind().links.rediger, h.artikelId) : '';
+        const art = h.artikelId && h.udgivelsesstatus === 'Udgivet' ? PP.artikelLink(ind().links.artikel, h.artikelId) : '';
+        return '<div class="find-r">' +
+          (VISNING ? '<strong>' + esc(titel(h)) + '</strong>' : '<button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>') +
+          '<div class="find-meta">' + esc([jListe(h), h.kommune, dato].filter(Boolean).join(' · ')) + '</div>' +
+          '<div class="find-links">' + (red ? '<a href="' + esc(red) + '" target="_blank" rel="noopener noreferrer">DrPublish</a>' : '<span>Intet artikel-id</span>') +
+          (art ? '<a href="' + esc(art) + '" target="_blank" rel="noopener noreferrer">sn.dk</a>' : h.artikelId ? '<span>Ikke udgivet</span>' : '') + '</div></div>';
+      }).join('');
   } else {
-    svar.innerHTML = '<p style="margin:0 0 8px">Ingen historie har artikel-id ' + esc(id) + '.</p>' +
-      '<button type="button" class="knap lille" id="opretMedId">Opret historie med dette id</button>';
-    $('#opretMedId').addEventListener('click', () => { svar.hidden = true; $('#findInput').value = ''; aabnKort(null, { artikelId: id }); });
+    svar.innerHTML = '<p class="find-info">Ingen historie matcher „' + esc(raa) + '“.</p>' +
+      (!VISNING && id ? '<button type="button" class="knap lille" id="opretMedId">Opret historie med artikel-id ' + esc(id) + '</button>' : '');
+    const o = $('#opretMedId');
+    if (o) o.addEventListener('click', () => { svar.hidden = true; $('#findInput').value = ''; aabnKort(null, { artikelId: id }); });
   }
   svar.hidden = false;
 });
