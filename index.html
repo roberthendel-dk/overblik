@@ -282,6 +282,17 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .visning #knapNy, .visning #knapIndstillinger, .visning [data-flyt], .visning #knapGem, .visning #knapSlet,
 .visning #journalistForslag, .visning .dlg-fod [data-luk]:not(.luk) { display: none !important; }
 .visning .hoved h1::after { content: " – visning"; font-weight: 400; color: var(--grafit); font-size: 18px; }
+.ts-linje { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; padding: 9px 8px 4px; border-top: 1px solid var(--linje); }
+.ts-lbl { font-size: 13px; font-weight: 600; }
+.ts-knapper { display: flex; gap: 4px; flex-wrap: wrap; }
+.ts-knap { cursor: pointer; margin-right: 0; font-family: var(--sans); min-height: 26px; }
+.ts-knap:hover { filter: brightness(.96); }
+.dagbank { margin: 8px 8px 2px; padding: 8px 10px; border: 1px dashed var(--linje); border-radius: 2px; background: var(--papir); }
+.ingen-print + .dagbank { margin: -4px 12px 14px; }
+.dagbank-lbl { font-size: 12.5px; color: var(--grafit); margin-bottom: 4px; }
+.dagbank-r { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap; padding: 3px 0; }
+.dagbank-r .h-titel { font-weight: 600; font-size: 13.5px; }
+.dagbank-meta { font-size: 12px; color: var(--grafit); }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -434,6 +445,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
           <label class="felt"><span>Kommune</span><select name="kommune"></select></label>
           <div class="felt">
             <label class="felt"><span>Artikel-id</span><input name="artikelId" autocomplete="off" placeholder="Id eller URL fra DrPublish/sn.dk"></label>
+            <span class="hjaelp" id="artikelHjaelp" hidden></span>
             <span class="fejl" data-fejl="artikelId"></span>
           </div>
           <div class="felt bred" id="artikelBoks" hidden>
@@ -449,14 +461,14 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
       <fieldset>
         <legend>Levering</legend>
         <div class="felter">
-          <label class="felt"><span>Leveringsdato</span><input type="date" name="leveringDato"></label>
-          <label class="felt"><span>Forventet færdig kl.</span><input type="time" name="leveringTid"></label>
+          <label class="felt" data-ikke-fast><span>Leveringsdato</span><input type="date" name="leveringDato"></label>
+          <label class="felt" data-ikke-fast><span>Forventet færdig kl.</span><input type="time" name="leveringTid"></label>
           <label class="felt"><span>Forventet ordtal</span><input type="number" min="0" step="10" name="omfangForventet" inputmode="numeric"></label>
           <label class="felt"><span>Faktisk ordtal</span><input type="number" min="0" step="1" name="omfangFaktisk" inputmode="numeric"></label>
           <label class="felt"><span>Produktionsstatus</span><select name="produktionsstatus"></select></label>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset data-ikke-fast>
         <legend>Online <label><input type="checkbox" name="online"> Skal udgives online</label></legend>
         <div class="felter" id="onlineFelter">
           <label class="ukendt"><input type="checkbox" name="onlineUkendt"> Dato ukendt – læg i artikelbanken</label>
@@ -465,7 +477,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
           <label class="felt"><span>Udgivelsesstatus</span><select name="udgivelsesstatus"></select></label>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset data-ikke-fast>
         <legend>Print <label><input type="checkbox" name="print"> Skal i papiravisen</label></legend>
         <div class="felter" id="printFelter">
           <label class="ukendt"><input type="checkbox" name="printUkendt"> Dato ukendt – læg i artikelbanken</label>
@@ -551,7 +563,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-14e"></script>
+<script src="kerne.js?v=2026-12-14f"></script>
 <script>
 (function () {
 'use strict';
@@ -588,13 +600,25 @@ function normaliserData(d) {
   ind.kalender = Object.assign(PP.standardKalender(), ind.kalender || {});
   ind.links = Object.assign({}, PP.STANDARD_LINKS, ind.links || {});
   ind.kommuner = (ind.kommuner && ind.kommuner.length) ? ind.kommuner : PP.KOMMUNER.slice();
+  ind.tidOgSted = Object.assign({ aktiv: true, ord: 100, ids: {} }, ind.tidOgSted || {});
   ind.kommuner.forEach((k) => { if (!ind.sidemaal[k]) ind.sidemaal[k] = [0, 3, 3, 3, 3, 3, 4]; });
   return { historier: (d.historier || []).map((h) => PP.nyHistorie(h)), indstillinger: ind };
 }
 
 const ind = () => data.indstillinger;
 const kal = () => data.indstillinger.kalender;
-const aktive = () => data.historier.filter((h) => !h.slettet);
+/** Almindelige historier. Gemte ændringer til Tid & Sted (fast) håndteres for sig. */
+const aktive = () => data.historier.filter((h) => !h.slettet && !h.fast);
+const tsForDag = (d) => PP.tidOgStedForDag(d, data.historier, ind());
+/** Finder en historie – også en Tid & Sted, der kun findes som dagens standard */
+function findHistorie(id) {
+  if (!id) return null;
+  if (String(id).indexOf('tidogsted|') === 0) {
+    const [, d, k] = String(id).split('|');
+    return tsForDag(d).find((x) => x.kommune === k) || null;
+  }
+  return data.historier.find((x) => x.id === id && !x.slettet) || null;
+}
 
 function gem(udenSync) {
   if (VISNING) { render(); return; } // visningen skriver aldrig noget
@@ -719,14 +743,15 @@ function raekke(h, tid, meta, onlineTitel) {
 }
 
 /* ============ Beregning af print pr. dag ============ */
-function printForDag(d, historier) {
+function printForDag(d, historier, ts) {
   const ugd = PP.ugedag(d);
   const komListe = view.kommuner.length ? view.kommuner.slice() : ind().kommuner.slice();
   const paaDag = historier.filter((h) => h.print && h.printDato === d);
   const ekstra = Array.from(new Set(paaDag.map((h) => h.kommune).filter((k) => !komListe.includes(k))));
   const grupper = komListe.concat(ekstra).map((k) => {
     const hs = paaDag.filter((h) => (k === '' ? !h.kommune : h.kommune === k));
-    const sider = hs.reduce((s, h) => s + PP.sideforbrug(PP.ordtal(h).ord, ind().ordPrSide), 0);
+    const fast = (ts || []).filter((h) => h.kommune === k);
+    const sider = hs.concat(fast).reduce((s, h) => s + PP.sideforbrug(PP.ordtal(h).ord, ind().ordPrSide), 0);
     const maal = Number(((ind().sidemaal[k] || [])[ugd]) || 0);
     return { kommune: k || 'Uden kommune', historier: hs.sort((a, b) => titel(a).localeCompare(titel(b), 'da')), sider, maal };
   });
@@ -785,7 +810,8 @@ function renderDag(d, i, hs, journalistFilter) {
   let maerker = '';
   let printHTML = '';
   if (printdag) {
-    const grupper = printForDag(d, hs);
+    const ts = tsForDag(d).filter(passerFilter);
+    const grupper = printForDag(d, hs, ts);
     const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
     const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
     const haster = presserendeAviser().includes(d);
@@ -795,16 +821,16 @@ function renderDag(d, i, hs, journalistFilter) {
     const udenStof = grupper.filter((g) => !g.historier.length);
     let tommeHTML = '';
     if (udenStof.length) {
-      const manglerTomme = udenStof.reduce((s, g) => s + g.maal, 0);
+      const manglerTomme = udenStof.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
       tommeHTML = '<div class="kom-tomme"><span><span class="kom-tomme-lbl">Intet stof:</span> ' + esc(udenStof.map((g) => g.kommune).join(', ')) + '</span>' +
         (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
     }
     printHTML = sektion('print', 'Print', antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
-      medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML +
+      medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + tsLinje(ts) + dagBank(d, hs, false) +
       (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
   } else {
     maerker += '<span class="maerke">Ingen papiravis' + (note ? ' – ' + esc(note) : '') + '</span>';
-    printHTML = '<div class="ingen-print"><span>Ingen papiravis' + (note ? '<br><small>' + esc(note) + '</small>' : '') + '</span></div>';
+    printHTML = '<div class="ingen-print"><span>Ingen papiravis' + (note ? '<br><small>' + esc(note) + '</small>' : '') + '</span></div>' + dagBank(d, hs, true);
     const fejl = hs.filter((h) => h.print && h.printDato === d);
     if (fejl.length) {
       let naeste = '';
@@ -839,6 +865,29 @@ function renderDag(d, i, hs, journalistFilter) {
 function presserendeAviser() {
   try { const a = PP.naestePrintdag(view.idag, kal()); return [a, PP.naestePrintdag(a, kal())]; }
   catch (e) { return []; }
+}
+
+/** Tid & Sted: én lille knap pr. kommune med status */
+function tsLinje(ts) {
+  if (!ts.length) return '';
+  return '<div class="ts-linje"><span class="ts-lbl">' + esc(PP.TS_NAVN) + '</span><span class="ts-knapper">' +
+    ts.map((h) => {
+      const [cls, ik] = STATUS[h.produktionsstatus] || ['ukendt', 'ring'];
+      const o = PP.ordtal(h);
+      return '<button type="button" class="status s-' + cls + ' ts-knap" data-aabn="' + esc(h.id) + '" title="' +
+        esc(PP.TS_NAVN + ' ' + h.kommune + ': ' + h.produktionsstatus + ', ' + (o.faktisk ? '' : 'ca. ') + o.ord + ' ord' + (h.artikelId ? '' : ' – mangler artikel-id')) + '">' +
+        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IK[ik] + '</svg>' +
+        esc(h.kommune) + '</button>';
+    }).join('') + '</span></div>';
+}
+/** Historier, der leveres denne dag, men ikke er planlagt til udgivelse */
+function dagBank(d, hs, ingenAvis) {
+  const liste = hs.filter((h) => h.leveringDato === d && PP.erIArtikelbank(h));
+  if (!liste.length) return '';
+  return '<div class="dagbank"><div class="dagbank-lbl">I artikelbanken – leveres ' + (d === view.idag ? 'i dag' : 'denne dag') +
+    (ingenAvis ? ', kan bringes i næste papiravis' : '') + '</div>' +
+    liste.map((h) => '<div class="dagbank-r"><button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
+      '<span class="dagbank-meta">' + [h.kommune, fmtOrd(h)].filter(Boolean).map(esc).join(' · ') + '</span></div>').join('') + '</div>';
 }
 
 function sektion(type, navn, antal, krop) {
@@ -990,7 +1039,7 @@ function renderOverblik() {
   const mangler = !print && !online ? 'Sæt flueben ved online eller papiravisen.'
     : (print && !PP.erGyldigDato(printDato)) || (online && !PP.erGyldigDato(onlineDato)) ? 'Vælg en dato.' : '';
   if (mangler) { ovSidst = null; $('#ovPreview').innerHTML = '<p class="tom">' + mangler + '</p>'; $('#ovAntal').textContent = ''; $('#ovAdvarsler').hidden = true; return; }
-  const hs = aktive().filter(passerFilter);
+  const hs = aktive().filter(passerFilter).concat(print && PP.erGyldigDato(printDato) ? tsForDag(printDato).filter(passerFilter) : []);
   const o = PP.lavOverblik(hs, {
     printDato, onlineDato, print, online,
     kommuner: view.kommuner.length ? view.kommuner : ind().kommuner, links: ind().links, kalender: kal()
@@ -1051,14 +1100,14 @@ function renderBank() {
     .sort((a, b) => (a.leveringDato || '9999').localeCompare(b.leveringDato || '9999') || titel(a).localeCompare(titel(b), 'da'));
   const filtre = view.kommuner.concat(view.journalister);
   $('#bankUnder').textContent = hs.length + (hs.length === 1 ? ' historie' : ' historier') +
-    ' med ukendt udgivelsesdato' + (filtre.length ? ' – filtreret på ' + filtre.join(', ') : '');
+    ' uden udgivelsesdag' + (filtre.length ? ' – filtreret på ' + filtre.join(', ') : '');
   $('#bankListe').innerHTML = hs.length ? hs.map((h) =>
     '<div class="bank-r"><button type="button" class="h-titel" data-bank-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
     '<div class="h-meta">' + statusHTML(h.produktionsstatus) + [esc(jListe(h)), esc(h.kommune || 'Uden kommune'),
       h.leveringDato ? 'Leveres ' + esc(PP.formatKort(h.leveringDato)) : 'Ingen leveringsdato',
       fmtOrd(h) ? esc(fmtOrd(h)) : ''].filter(Boolean).join('<span class="sep">/</span>') + '</div>' +
-    '<div class="bank-kanaler">' + kanalHTML('Online', h.online, h.onlineDato, h.onlineTid) + kanalHTML('Print', h.print, h.printDato) + '</div></div>').join('')
-    : '<p class="bank-tom">Artikelbanken er tom. Sæt flueben i „Dato ukendt“ under online eller print i historiekortet for at lægge en historie her.</p>';
+    '<div class="bank-kanaler">' + (h.online || h.print ? kanalHTML('Online', h.online, h.onlineDato, h.onlineTid) + kanalHTML('Print', h.print, h.printDato) : '<span class="maerke ekstra">Ikke planlagt</span>') + '</div></div>').join('')
+    : '<p class="bank-tom">Artikelbanken er tom. Her ligger historier, der ikke er planlagt til en bestemt udgivelsesdag – også selv om de har en leveringsdato.</p>';
 }
 $('#knapBank').addEventListener('click', () => { renderBank(); $('#bank').showModal(); });
 $('#bankListe').addEventListener('click', (e) => {
@@ -1141,7 +1190,7 @@ function fyldPrintDatoer(aktuel) {
 
 function aabnKort(id, forvalg) {
   if (VISNING && !id) return;
-  const h = id ? data.historier.find((x) => x.id === id) : null;
+  const h = id ? findHistorie(id) : null;
   if (id && !h) return;
   kortId = h ? h.id : null;
   dubletBekraeftet = false;
@@ -1175,6 +1224,7 @@ function aabnKort(id, forvalg) {
   renderJournalistForslag();
   $$('[data-fejl]', form).forEach((el) => { el.textContent = ''; });
   $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
+  saetFastTilstand(h && h.fast ? h : null);
   opdaterKortTilstand();
   if (VISNING) {
     $$('input, select, textarea', form).forEach((el) => { el.disabled = true; });
@@ -1182,6 +1232,22 @@ function aabnKort(id, forvalg) {
   }
   kortDlg.showModal();
   if (!h && !VISNING) form.arbejdsrubrik.focus();
+}
+
+/* Tid & Sted bruger et forenklet historiekort: dato, kommune og kanal ligger fast */
+let kortFast = null;
+function saetFastTilstand(h) {
+  kortFast = h;
+  $$('[data-ikke-fast]', form).forEach((el) => { el.hidden = !!h; });
+  form.kommune.disabled = !!h;
+  const hj = $('#artikelHjaelp');
+  hj.hidden = !h;
+  if (h) {
+    hj.textContent = 'Gælder ' + PP.TS_NAVN + ' i ' + h.kommune + ' alle dage.';
+    $('#kortTitel').textContent = PP.TS_NAVN + ' – ' + h.kommune + ', ' + PP.formatLang(h.printDato).replace(/^./, (c) => c.toLowerCase());
+    $('#knapSlet').textContent = 'Nulstil til standard';
+    $('#knapSlet').hidden = !!h.virtuel;
+  } else $('#knapSlet').textContent = 'Slet historie';
 }
 
 function laesJournalister() {
@@ -1222,7 +1288,7 @@ function opdaterKortTilstand() {
     a.href = PP.artikelLink(ind().links.artikel, id);
     if (udgivet) { a.removeAttribute('aria-disabled'); a.title = ''; a.classList.remove('disabled'); a.style.opacity = ''; }
     else { a.setAttribute('aria-disabled', 'true'); a.title = 'Ikke udgivet endnu'; a.style.opacity = '.45'; }
-    const dub = aktive().filter((h) => h.artikelId === id && h.id !== kortId);
+    const dub = kortFast ? [] : aktive().filter((h) => h.artikelId === id && h.id !== kortId);
     const adv = $('#dubletAdvarsel');
     if (dub.length) {
       adv.innerHTML = 'Artikel-id ' + esc(id) + ' er allerede knyttet til „' + esc(titel(dub[0])) + '“.' +
@@ -1287,18 +1353,18 @@ form.addEventListener('submit', (e) => {
   const raaId = form.artikelId.value;
   const id = PP.udtraekArtikelId(raaId);
   if (raaId.trim() && !id) { fejl('artikelId', 'Kan ikke finde et artikel-id. Indsæt id\'et eller en URL fra DrPublish eller sn.dk.'); ok = false; }
-  if (form.online.checked && !form.onlineUkendt.checked && !form.onlineDato.value) { fejl('onlineDato', 'Vælg en udgivelsesdato, eller sæt flueben i „Dato ukendt“.'); ok = false; }
-  if (form.print.checked && !form.printUkendt.checked) {
+  if (!kortFast && form.online.checked && !form.onlineUkendt.checked && !form.onlineDato.value) { fejl('onlineDato', 'Vælg en udgivelsesdato, eller sæt flueben i „Dato ukendt“.'); ok = false; }
+  if (!kortFast && form.print.checked && !form.printUkendt.checked) {
     if (!form.printDato.value) { fejl('printDato', 'Vælg en papiravis, eller sæt flueben i „Dato ukendt“.'); ok = false; }
     else if (!PP.erPrintdag(form.printDato.value, kal())) { fejl('printDato', 'Der udkommer ingen papiravis denne dag. Vælg en anden dato.'); ok = false; }
   }
   if (!ok) { const f = $('[aria-invalid="true"]', form); if (f) f.focus(); return; }
-  if (id && !dubletBekraeftet && aktive().some((h) => h.artikelId === id && h.id !== kortId)) {
+  if (!kortFast && id && !dubletBekraeftet && aktive().some((h) => h.artikelId === id && h.id !== kortId)) {
     dubletBekraeftet = true; opdaterKortTilstand();
     visToast('Artikel-id\'et bruges allerede. Klik på „Gem alligevel“ for at gemme.');
     return;
   }
-  const gammel = kortId ? data.historier.find((x) => x.id === kortId) : null;
+  const gammel = kortId ? findHistorie(kortId) : null;
   const h = PP.nyHistorie(Object.assign({}, gammel || {}, {
     id: kortId || PP.nytId(),
     arbejdsrubrik: form.arbejdsrubrik.value.trim(),
@@ -1319,15 +1385,34 @@ form.addEventListener('submit', (e) => {
     printDato: form.print.checked && !form.printUkendt.checked ? form.printDato.value : '',
     noter: form.noter.value
   }));
+  if (kortFast) {
+    // Dato, kommune og kanal ligger fast. Artikel-id'et gælder kommunens Tid & Sted alle dage.
+    const k = kortFast.kommune;
+    Object.assign(h, { fast: 'tidogsted', kommune: k, print: true, printDato: kortFast.printDato,
+      online: false, onlineDato: '', onlineTid: '', leveringDato: '', leveringTid: '', arbejdsrubrik: h.arbejdsrubrik || PP.TS_NAVN });
+    delete h.virtuel;
+    if ((ind().tidOgSted.ids[k] || '') !== (id || '')) { ind().tidOgSted.ids[k] = id || ''; ind().opdateret = nu(); }
+    h.artikelId = '';
+  }
   // Nye journalister huskes til filtre og forslag
   const kendte = new Set(ind().journalister);
   const nye = h.journalister.filter((j) => !kendte.has(j));
   if (nye.length) { ind().journalister = ind().journalister.concat(nye).sort((a, b) => a.localeCompare(b, 'da')); ind().opdateret = nu(); }
   gemHistorie(h);
   kortDlg.close();
-  visToast(gammel ? 'Historien er gemt' : 'Historien er oprettet');
+  visToast(kortFast ? PP.TS_NAVN + ' i ' + h.kommune + ' er gemt' : gammel ? 'Historien er gemt' : 'Historien er oprettet');
 });
 $('#knapSlet').addEventListener('click', () => {
+  if (kortFast) {
+    const gemt = data.historier.find((x) => x.id === kortId && !x.slettet);
+    if (!gemt) return;
+    if (!confirm('Nulstil ' + PP.TS_NAVN + ' i ' + kortFast.kommune + ' for denne dag til standard (' + ind().tidOgSted.ord + ' ord, Planlagt)?')) return;
+    gemt.slettet = true;
+    gemHistorie(gemt);
+    kortDlg.close();
+    visToast(PP.TS_NAVN + ' i ' + kortFast.kommune + ' er nulstillet');
+    return;
+  }
   const h = data.historier.find((x) => x.id === kortId);
   if (!h) return;
   if (!confirm('Slet „' + titel(h) + '“? Historien fjernes fra planen.')) return;
@@ -1382,6 +1467,11 @@ function renderIndstillinger() {
     const ugeOrden = [1, 2, 3, 4, 5, 6, 0];
     p.innerHTML = '<h3>Sideforbrug</h3><p>Sideforbruget beregnes ud fra ordtallet. Brug det antal ord, der typisk er på en side med billede.</p>' +
       '<label class="felt" style="max-width:200px"><span>Ord pr. side</span><input type="number" min="100" step="10" id="ordPrSide" value="' + ind().ordPrSide + '"></label>' +
+      '<h3>' + esc(PP.TS_NAVN) + '</h3><p>Hver kommune har en fast ' + esc(PP.TS_NAVN) + ' på alle dage med papiravis. Den starter forfra hver dag med det forventede ordtal og status Planlagt og tæller med i sideforbruget.</p>' +
+      '<div class="tilfoej"><label class="ov-flueben"><input type="checkbox" id="tsAktiv"' + (ind().tidOgSted.aktiv ? ' checked' : '') + '> Vis ' + esc(PP.TS_NAVN) + ' i printoverblikket</label>' +
+      '<label class="felt" style="max-width:170px"><span>Forventet ordtal</span><input type="number" min="0" step="10" id="tsOrd" value="' + esc(ind().tidOgSted.ord) + '"></label></div>' +
+      '<p style="margin-top:10px">Artikel-id i DrPublish pr. kommune. Indsæt id eller URL.</p><div class="felter">' +
+      ind().kommuner.map((k) => '<label class="felt"><span>' + esc(k) + '</span><input data-tsid="' + esc(k) + '" value="' + esc(ind().tidOgSted.ids[k] || '') + '" placeholder="Artikel-id" autocomplete="off"></label>').join('') + '</div>' +
       '<h3>Sidemål pr. kommune</h3><p>Antal sider pr. udgivelsesdag. Ugedage uden papiravis er nedtonet, men målet bruges, hvis du tilføjer en ekstra udgivelse den dag.</p>' +
       '<table class="maal"><thead><tr><th>Kommune</th>' + ugeOrden.map((i) => '<th>' + PP.UGEDAGE_KORT[i] + '</th>').join('') + '</tr></thead><tbody>' +
       ind().kommuner.map((km) => '<tr><td>' + esc(km) + '</td>' + ugeOrden.map((i) =>
@@ -1431,6 +1521,15 @@ $('#indPanel').addEventListener('change', (e) => {
   } else if (t.dataset.maal !== undefined) {
     const km = t.dataset.maal, i = Number(t.dataset.dag);
     opdaterIndstillinger((s) => { s.sidemaal[km] = (s.sidemaal[km] || [0, 0, 0, 0, 0, 0, 0]).slice(); s.sidemaal[km][i] = Math.max(0, Number(t.value) || 0); });
+  } else if (t.id === 'tsAktiv') {
+    opdaterIndstillinger((s) => { s.tidOgSted.aktiv = t.checked; });
+  } else if (t.id === 'tsOrd') {
+    opdaterIndstillinger((s) => { s.tidOgSted.ord = Math.max(0, Number(t.value) || 0); });
+  } else if (t.dataset.tsid !== undefined) {
+    const raa = t.value.trim(), id = PP.udtraekArtikelId(raa);
+    if (raa && !id) { visToast('Kan ikke finde et artikel-id i det indsatte.'); return; }
+    t.value = id || '';
+    opdaterIndstillinger((s) => { s.tidOgSted.ids[t.dataset.tsid] = id || ''; });
   } else if (t.id === 'ordPrSide') {
     const v = Number(t.value);
     if (v >= 100) opdaterIndstillinger((s) => { s.ordPrSide = v; }); else visToast('Ord pr. side skal være mindst 100.');
@@ -1767,6 +1866,7 @@ function indlaesEksempel() {
     { arbejdsrubrik: 'Julemarked i Sorø', journalister: [J[4]], kommune: 'Sorø', leveringDato: D(1), leveringTid: '15:00', omfangForventet: 600, produktionsstatus: 'Idé', print: true, printDato: np(1) },
     { arbejdsrubrik: 'Ny cykelsti langs Ulvsund', journalister: [J[2]], kommune: 'Vordingborg', leveringDato: D(2), leveringTid: '11:00', omfangForventet: 800, produktionsstatus: 'Planlagt', online: true, onlineDato: D(2), onlineTid: '07:00', udgivelsesstatus: 'Planlagt', print: true, printDato: np(2) },
     { arbejdsrubrik: 'Håndbold: derby i Arena Næstved', journalister: [J[1]], kommune: 'Næstved', leveringDato: D(2), leveringTid: '21:30', omfangForventet: 700, produktionsstatus: 'Planlagt', online: true, onlineDato: D(2), onlineTid: '21:45', udgivelsesstatus: 'Planlagt', print: true, printDato: np(2) },
+    { arbejdsrubrik: 'Ny præst i Herlufmagle', journalister: [J[0]], kommune: 'Næstved', leveringDato: D(1), leveringTid: '10:00', omfangForventet: 500, produktionsstatus: 'Leveret' },
     { arbejdsrubrik: 'Boligpriser i Faxe stiger', journalister: [J[3]], kommune: 'Faxe', leveringDato: D(3), leveringTid: '13:00', omfangForventet: 1000, produktionsstatus: 'Idé', online: true, onlineDato: D(3), onlineTid: '05:30', udgivelsesstatus: 'Planlagt', print: true, printDato: np(3) }
   ].map((x) => PP.nyHistorie(Object.assign({ noter: 'Eksempeldata' }, x)));
   data.historier = data.historier.concat(eks);

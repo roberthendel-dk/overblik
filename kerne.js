@@ -302,6 +302,7 @@
       kommuner: KOMMUNER.slice(),
       journalister: [],
       links: Object.assign({}, STANDARD_LINKS),
+      tidOgSted: { aktiv: true, ord: 100, ids: {} }, // ids: artikel-id pr. kommune
       opdateret: ''
     };
   }
@@ -326,6 +327,7 @@
       print: false,
       printDato: '',
       noter: '',
+      fast: '', // 'tidogsted' for den faste Tid & Sted-rubrik
       opdateret: new Date().toISOString(),
       slettet: false
     }, felter || {});
@@ -367,7 +369,7 @@
       const mangler = [];
       if (!h.rubrik) mangler.push('endelig rubrik');
       if (!h.artikelId) mangler.push('artikel-id');
-      if (!(h.journalister || []).length) mangler.push('byline');
+      if (!(h.journalister || []).length && !h.fast) mangler.push('byline');
       const rubrik = h.rubrik || h.arbejdsrubrik || 'Uden rubrik';
       if (mangler.length && !advarsler.some((a) => a.id === h.id)) advarsler.push({ id: h.id, titel: rubrik, mangler });
       const by = byline(h.journalister);
@@ -440,8 +442,34 @@
 
   /** Skal udgives online eller i papiravisen, men datoen er ukendt (artikelbank) */
   function erIArtikelbank(h) {
-    if (!h || h.slettet) return false;
+    if (!h || h.slettet || h.fast) return false;
+    if (!h.online && !h.print) return true; // slet ikke planlagt til udgivelse
     return (!!h.online && !h.onlineDato) || (!!h.print && !h.printDato);
+  }
+
+  // ---------- TID & STED ----------
+  const TS_NAVN = 'Tid & Sted';
+  const tsId = (dato, kommune) => 'tidogsted|' + dato + '|' + kommune;
+
+  /**
+   * Den faste Tid & Sted for hver kommune på en dag med papiravis.
+   * Starter forfra hver dag (forventet ord fra indstillingerne, status Planlagt),
+   * medmindre der er gemt en ændring for netop den dag og kommune.
+   */
+  function tidOgStedForDag(dato, historier, ind) {
+    const ts = Object.assign({ aktiv: true, ord: 100, ids: {} }, (ind && ind.tidOgSted) || {});
+    if (!ts.aktiv || !erPrintdag(dato, ind && ind.kalender)) return [];
+    return ((ind && ind.kommuner) || KOMMUNER).map((k) => {
+      const id = tsId(dato, k);
+      const gemt = (historier || []).find((h) => h.id === id && !h.slettet);
+      const fastId = (ts.ids || {})[k] || '';
+      if (gemt) return Object.assign({}, gemt, { artikelId: gemt.artikelId || fastId });
+      return nyHistorie({
+        id, fast: 'tidogsted', virtuel: true, arbejdsrubrik: TS_NAVN, rubrik: TS_NAVN, kommune: k,
+        artikelId: fastId, omfangForventet: Number(ts.ord) || 100, produktionsstatus: 'Planlagt',
+        print: true, printDato: dato, opdateret: ''
+      });
+    });
   }
 
   /** Fletter to datasæt: nyeste version af hver historie vinder; indstillinger som helhed */
@@ -467,7 +495,7 @@
     ['online', 'Online'], ['onlineDato', 'Onlinedato'], ['onlineTid', 'Onlinetidspunkt'],
     ['udgivelsesstatus', 'Udgivelsesstatus'],
     ['print', 'Print'], ['printDato', 'Printdato'],
-    ['noter', 'Noter'], ['opdateret', 'Opdateret'], ['slettet', 'Slettet']
+    ['noter', 'Noter'], ['fast', 'Type'], ['opdateret', 'Opdateret'], ['slettet', 'Slettet']
   ];
 
   const jaNej = (b) => (b ? 'ja' : 'nej');
@@ -540,6 +568,7 @@
         print: fraJaNej(g('print')),
         printDato: normaliserDato(g('printDato')),
         noter: String(g('noter') || ''),
+        fast: String(g('fast') || ''),
         opdateret: String(g('opdateret') || ''),
         slettet: fraJaNej(g('slettet'))
       });
@@ -558,6 +587,7 @@
     STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink,
     KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS,
     nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank, byline, lavOverblik,
+    TS_NAVN, tsId, tidOgStedForDag,
     KOLONNER, tilArk, fraArk
   };
 

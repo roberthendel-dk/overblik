@@ -146,7 +146,9 @@
       lig(PP.erIArtikelbank({ print: true, printDato: '' }), true);
       lig(PP.erIArtikelbank({ online: true, onlineDato: '2026-12-14', print: true, printDato: '' }), true);
       lig(PP.erIArtikelbank({ online: true, onlineDato: '2026-12-14', print: true, printDato: '2026-12-15' }), false);
-      lig(PP.erIArtikelbank({ online: false, print: false }), false, 'hverken online eller print');
+      lig(PP.erIArtikelbank({ online: false, print: false, leveringDato: '2026-12-14' }), true, 'leveret, men ikke planlagt');
+      lig(PP.erIArtikelbank({ online: true, onlineDato: '2026-12-14', print: false }), false, 'planlagt online');
+      lig(PP.erIArtikelbank({ fast: 'tidogsted', print: true, printDato: '' }), false, 'Tid & Sted');
       lig(PP.erIArtikelbank({ print: true, printDato: '', slettet: true }), false, 'slettet');
     });
     t('Ukendt udgivelse overlever Excel', () => {
@@ -208,6 +210,29 @@
       lig(PP.dropboxDirekteLink('https://dropbox.com.evil.com/scl/fi/a/b.xlsx'), null);
       lig(PP.dropboxDirekteLink('javascript:alert(1)'), null);
       lig(PP.dropboxDirekteLink(''), null);
+    });
+
+    // --- Tid & Sted ---
+    t('Tid & Sted: én pr. kommune på dage med papiravis, 100 ord og Planlagt', () => {
+      const ind = PP.standardIndstillinger();
+      ind.tidOgSted.ids = { 'Næstved': '777' };
+      const ts = PP.tidOgStedForDag('2026-12-15', [], ind);
+      lig(ts.length, 5);
+      const n = ts.find((h) => h.kommune === 'Næstved');
+      lig([n.omfangForventet, n.produktionsstatus, n.artikelId, n.print, n.printDato, n.online, n.leveringDato], [100, 'Planlagt', '777', true, '2026-12-15', false, '']);
+      lig(PP.tidOgStedForDag('2026-12-13', [], ind).length, 0, 'søndag');
+    });
+    t('Tid & Sted: ændring gælder kun den dag, næste dag starter forfra', () => {
+      const ind = PP.standardIndstillinger();
+      const gemt = PP.nyHistorie({ id: PP.tsId('2026-12-15', 'Faxe'), fast: 'tidogsted', kommune: 'Faxe', omfangFaktisk: 140, produktionsstatus: 'Færdig', print: true, printDato: '2026-12-15' });
+      lig(PP.tidOgStedForDag('2026-12-15', [gemt], ind).find((h) => h.kommune === 'Faxe').produktionsstatus, 'Færdig');
+      lig(PP.tidOgStedForDag('2026-12-16', [gemt], ind).find((h) => h.kommune === 'Faxe').produktionsstatus, 'Planlagt');
+      gemt.slettet = true;
+      lig(PP.tidOgStedForDag('2026-12-15', [gemt], ind).find((h) => h.kommune === 'Faxe').produktionsstatus, 'Planlagt', 'nulstillet');
+    });
+    t('Tid & Sted kan slås fra', () => {
+      const ind = PP.standardIndstillinger(); ind.tidOgSted.aktiv = false;
+      lig(PP.tidOgStedForDag('2026-12-15', [], ind).length, 0);
     });
 
     // --- Excel og fletning ---

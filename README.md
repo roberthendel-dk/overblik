@@ -51,7 +51,20 @@ Knappen **Generér overblik** samler en dags historier til en mail: endelig rubr
 - **Kopiér overblik** kopierer med formatering og klikbare links, så det kan sættes direkte ind i en mail. Programmer uden formatering får ren tekst.
 - **Åbn i mail** åbner en ny mail med emne og tekst. Skriv jourhavendes adresse i feltet *Til*. Den huskes i browseren. Meget lange overblik forkortes i mailen, så brug **Kopiér overblik** til dem.
 
+## Tid & Sted
+
+Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den vises kun i printsektionen, som en række små knapper med kommunenavn og status.
+
+- Hver dag starter den forfra: forventet 100 ord og status *Planlagt*. En ændring, f.eks. *Færdig* og faktisk ordtal, gælder kun den dag og den kommune.
+- Klik på en knap for at åbne et forenklet historiekort. Dato, kommune og kanal ligger fast. **Nulstil til standard** fjerner dagens ændring.
+- Artikel-id'et i DrPublish er det samme hver dag. Angiv det én gang pr. kommune, enten i historiekortet eller under **Indstillinger › Sidemål › Tid & Sted**.
+- Tid & Sted tæller med i sideforbruget og kommer med i overblikket til jourhavende. Den vises ikke under Leverancer, Online eller i artikelbanken.
+- Funktionen kan slås fra, og det forventede ordtal kan ændres, under **Indstillinger › Sidemål**.
+- I Excel står gemte ændringer som rækker med `Type = tidogsted`.
+
 ## Artikelbank (ukendt udgivelsesdato)
+
+Artikelbanken rummer alle historier, der ikke er planlagt til en bestemt udgivelsesdag, også selv om de har en leveringsdato. Det gælder historier, der hverken skal online eller i papiravisen endnu, og historier, der skal udgives, men har ukendt dato. Under print står der på hver dag en kort liste over de historier i artikelbanken, der leveres den dag. På dage uden papiravis står listen under „Ingen papiravis“.
 
 En historie kan skulle online eller i papiravisen uden at have en dato endnu. Sæt flueben i **Dato ukendt – læg i artikelbanken** under Online og/eller Print i historiekortet.
 
