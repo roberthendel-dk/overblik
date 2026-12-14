@@ -9,7 +9,8 @@ Statiske filer uden build-trin, så værktøjet kan ligge på GitHub Pages eller
 |---|---|
 | `index.html` | Selve værktøjet |
 | `kerne.js` | Datoer, udgivelseskalender, artikel-id, Excel-rækker og fletning (ingen DOM) |
-| `preview.html` | Laver et visningslink ud fra et offentligt Dropbox-link |
+| `preview/index.html` | Laver et visningslink ud fra et offentligt Dropbox-link (…/overblik/preview) |
+| `preview.html` | Sender videre til `preview/` (for gamle bogmærker) |
 | `test.html` | Åbn i browseren for at køre de automatiske tests |
 | `tests.js` | Testene, der køres af `test.html` |
 
@@ -110,8 +111,8 @@ Ingen app-hemmelighed ligger i koden. Login bruger PKCE, og adgangen fornyes aut
 Kolleger, der kun skal se planen, kan bruge en visning, der henter Excel-filen via et offentligt link. De skal ikke logge ind på Dropbox.
 
 1. Del Excel-filen i Dropbox: **Del › Kopiér link**, så alle med linket har adgang.
-2. Åbn `preview.html` (eller **Indstillinger › Data og lagring › Opret visningslink**), og sæt linket ind.
-3. Del det visningslink, siden laver. Det har formen `…/overblik/?v=<kode>`. Dropbox-adressen er kodet, så den ikke kan læses eller kopieres direkte fra linket. Det er ikke kryptering: en teknisk kyndig kan afkode den. Ældre links af formen `?visning=<dropbox-link>` virker stadig.
+2. Åbn `…/overblik/preview` (eller **Indstillinger › Data og lagring › Opret visningslink**), og sæt linket ind.
+3. Del det visningslink, siden laver. Det har formen `…/overblik/preview/?v=<kode>` og åbner visningen. Dropbox-adressen er kodet, så den ikke kan læses eller kopieres direkte fra linket. Det er ikke kryptering: en teknisk kyndig kan afkode den. Ældre links af formen `?visning=<dropbox-link>` virker stadig.
 
 Visningen viser det samme overblik, men skrivebeskyttet. Man kan bladre, filtrere, åbne historiekort, se artikelbanken og generere overblik. Man kan ikke oprette, rette eller slette, og der er ingen indstillinger. Planen hentes igen hvert andet minut, og når fanen bliver aktiv igen. Visningen gemmer intet i browseren og rører ikke data, der redigeres i samme browser.
 

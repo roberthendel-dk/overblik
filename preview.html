@@ -2,106 +2,12 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Produktionsplan – visning</title>
-<style>
-  :root { --papir: #f6f6f3; --flade: #fff; --blaek: #1a1c1e; --grafit: #5a5f64; --linje: #d6d7d2; --blaa: #1f4e8c; --roed: #a8261e; --groen: #2f6b3f;
-    --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--papir); color: var(--blaek); font: 15px/1.5 var(--sans); }
-  header { padding: 18px 24px 12px; border-bottom: 2px solid var(--blaek); background: var(--flade); }
-  h1 { font: 700 26px/1 var(--serif); margin: 0; }
-  header p { margin: 4px 0 0; color: var(--grafit); font-size: 13px; }
-  main { max-width: 680px; margin: 32px auto; padding: 0 20px; }
-  h2 { font: 700 19px/1.2 var(--serif); margin: 28px 0 8px; }
-  p { margin: 0 0 12px; max-width: 64ch; }
-  ol { padding-left: 20px; margin: 0 0 12px; }
-  li { margin-bottom: 4px; }
-  label { display: block; font-size: 13px; color: var(--grafit); margin-bottom: 4px; }
-  input { width: 100%; border: 1px solid var(--linje); border-radius: 3px; padding: 9px 11px; font: inherit; min-height: 42px; background: var(--flade); }
-  input[aria-invalid="true"] { border-color: var(--roed); }
-  .fejl { color: var(--roed); font-size: 13px; min-height: 20px; margin-top: 4px; }
-  .knapper { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .knap { border: 1px solid var(--linje); background: var(--flade); border-radius: 3px; padding: 8px 14px; min-height: 40px; cursor: pointer; font: inherit; color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
-  .knap.primaer { background: var(--blaek); color: #fff; border-color: var(--blaek); }
-  .knap[aria-disabled="true"] { opacity: .45; pointer-events: none; }
-  .resultat { margin-top: 16px; padding: 14px 16px; background: var(--flade); border: 1px solid var(--linje); border-radius: 3px; }
-  .resultat code { display: block; font-size: 12.5px; overflow-wrap: anywhere; color: var(--grafit); margin: 4px 0 10px; }
-  .note { border-left: 3px solid var(--roed); padding: 6px 0 6px 12px; color: var(--grafit); font-size: 14px; }
-  :focus-visible { outline: 2px solid var(--blaa); outline-offset: 2px; }
-</style>
+<meta http-equiv="refresh" content="0; url=preview/">
+<link rel="canonical" href="preview/">
+<script>location.replace('preview/' + location.search);</script>
 </head>
 <body>
-<header>
-  <h1>Produktionsplan – visning</h1>
-  <p>Del planen med kolleger, der kun skal se den</p>
-</header>
-<main>
-  <p>Visningen henter planen fra Excel-filen på Dropbox via et offentligt link. Kolleger skal ikke logge ind og kan ikke ændre noget. De kan bladre, filtrere, åbne historiekort, bruge artikelbanken og generere overblik. Planen hentes igen hvert andet minut.</p>
-
-  <h2>Sådan får du linket</h2>
-  <ol>
-    <li>Find filen <strong>produktionsplan.xlsx</strong> i Dropbox under <em>Apps › Produktionsplan</em>.</li>
-    <li>Vælg <strong>Del › Kopiér link</strong>. Linket skal give adgang for alle med linket.</li>
-    <li>Sæt linket ind herunder.</li>
-  </ol>
-
-  <form id="form" novalidate>
-    <label for="link">Offentligt Dropbox-link til Excel-filen</label>
-    <input id="link" type="url" placeholder="https://www.dropbox.com/scl/fi/…" autocomplete="off" spellcheck="false">
-    <div class="fejl" id="fejl" role="alert"></div>
-    <div class="knapper">
-      <button class="knap primaer" type="submit">Lav visningslink</button>
-    </div>
-  </form>
-
-  <div class="resultat" id="resultat" hidden>
-    <strong>Visningslink</strong>
-    <code id="visLink"></code>
-    <div class="knapper">
-      <a class="knap primaer" id="aabn">Åbn visning</a>
-      <button class="knap" type="button" id="kopier">Kopiér visningslink</button>
-    </div>
-  </div>
-
-  <h2>Godt at vide</h2>
-  <p class="note">Alle, der har linket, kan åbne og downloade hele planen, også historier, der ikke er udgivet endnu. Del det kun internt. Du kan til enhver tid slette linket i Dropbox, så holder visningen op med at virke.</p>
-  <p>Linket bliver ved med at virke, når filen opdateres, fordi værktøjet gemmer til samme fil. Visningen gemmer intet i browseren og påvirker ikke de data, du selv redigerer i.</p>
-</main>
-<script src="kerne.js?v=2026-12-14g"></script>
-<script>
-{
-  const KEY = 'produktionsplan.visning.link';
-  const $ = (s) => document.querySelector(s);
-  try { $('#link').value = localStorage.getItem(KEY) || ''; } catch (e) { /* ingen lagring */ }
-
-  function lav() {
-    const raa = $('#link').value.trim();
-    const ok = PP.dropboxDirekteLink(raa);
-    $('#link').setAttribute('aria-invalid', String(!ok && !!raa));
-    if (!raa) { $('#fejl').textContent = 'Sæt et link ind.'; $('#resultat').hidden = true; return; }
-    if (!ok) {
-      $('#fejl').textContent = /\/scl\/fo\//.test(raa)
-        ? 'Det er et link til en mappe. Del selve Excel-filen i stedet.'
-        : 'Det ligner ikke et Dropbox-link til en fil. Det skal starte med https://www.dropbox.com/…';
-      $('#resultat').hidden = true; return;
-    }
-    $('#fejl').textContent = '';
-    try { localStorage.setItem(KEY, raa); } catch (e) { /* ingen lagring */ }
-    const url = new URL('./', location.href);
-    url.searchParams.set('v', PP.kodVisning(raa));
-    $('#visLink').textContent = url.href;
-    $('#aabn').href = url.href;
-    $('#resultat').hidden = false;
-  }
-  $('#form').addEventListener('submit', (e) => { e.preventDefault(); lav(); });
-  $('#kopier').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('#visLink').textContent); $('#kopier').textContent = 'Kopieret'; }
-    catch (e) { $('#kopier').textContent = 'Markér og kopiér linket ovenfor'; }
-    setTimeout(() => { $('#kopier').textContent = 'Kopiér visningslink'; }, 2500);
-  });
-  if ($('#link').value) lav();
-}
-</script>
+<p>Siden er flyttet til <a href="preview/">preview/</a>.</p>
 </body>
 </html>
