@@ -177,6 +177,18 @@
       if (o.tekst.indexOf('Andet døgn') >= 0) throw new Error('forkert dag med');
       lig(o.advarsler.map((a) => a.mangler), [['endelig rubrik', 'artikel-id', 'byline']]);
     });
+    t('Overblik med én dato til print og en anden til online', () => {
+      const hs = [
+        PP.nyHistorie({ id: 'p', rubrik: 'Printhistorie', kommune: 'Faxe', print: true, printDato: '2026-12-15' }),
+        PP.nyHistorie({ id: 'o', rubrik: 'Onlinehistorie', online: true, onlineDato: '2026-12-14', onlineTid: '09:00' }),
+        PP.nyHistorie({ id: 'x', rubrik: 'Forkert dag', online: true, onlineDato: '2026-12-15' })
+      ];
+      const o = PP.lavOverblik(hs, { printDato: '2026-12-15', onlineDato: '2026-12-14', print: true, online: true, kommuner: ['Faxe'] });
+      lig(o.antal, 2);
+      lig(o.titel, 'Overblik: online mandag 14. december, papiravis tirsdag 15. december');
+      if (o.tekst.indexOf('Forkert dag') >= 0) throw new Error('online fra forkert dag er med');
+      if (o.tekst.indexOf('ONLINE MANDAG') > o.tekst.indexOf('PAPIRAVISEN TIRSDAG')) throw new Error('ikke kronologisk');
+    });
     t('Overblik på søndag: ingen papiravis', () => {
       const o = PP.lavOverblik([], { dato: '2026-12-13', print: true, online: true, kommuner: [] });
       if (o.tekst.indexOf('Ingen papiravis') < 0) throw new Error('mangler besked');

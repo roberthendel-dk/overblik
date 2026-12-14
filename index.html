@@ -262,9 +262,15 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .ukendt { grid-column: 1 / -1; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13.5px; min-height: 32px; }
 #knapBank .antal { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--papir); border: 1px solid var(--linje); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 #knapBank .antal:empty { display: none; }
-.ov-valg { display: flex; gap: 12px 18px; align-items: flex-end; flex-wrap: wrap; }
+.ov-valg { display: flex; gap: 12px 18px; align-items: flex-start; flex-wrap: wrap; }
+.ov-valg .ov-flueben { min-height: 20px; font-size: 12.5px; color: var(--grafit); }
+.ov-valg .felt > span { line-height: 20px; }
 .ov-valg .felt { min-width: 160px; }
 .ov-til { flex: 1; min-width: 220px; }
+.ov-kanal { display: flex; flex-direction: column; gap: 4px; }
+.ov-kanal input[type=date] { border: 1px solid var(--linje); border-radius: var(--r); padding: 6px 9px; min-height: 36px; background: var(--flade); }
+.ov-kanal input[type=date]:disabled { opacity: .45; }
+.ov-note { font-size: 12px; color: var(--roed); min-height: 15px; }
 .ov-flueben { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; cursor: pointer; }
 .ov-filter { color: var(--grafit); font-size: 13px; margin: 10px 0 0; }
 .ov-preview { margin-top: 14px; border: 1px solid var(--linje); border-radius: var(--r); padding: 16px 18px; background: var(--flade); max-height: 52vh; overflow: auto; }
@@ -488,9 +494,15 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
     </div>
     <div class="dlg-krop">
       <div class="ov-valg">
-        <label class="felt"><span>Dato</span><input type="date" id="ovDato"></label>
-        <label class="ov-flueben"><input type="checkbox" id="ovPrint" checked> Papiravisen</label>
-        <label class="ov-flueben"><input type="checkbox" id="ovOnline"> Online</label>
+        <div class="ov-kanal">
+          <label class="ov-flueben"><input type="checkbox" id="ovOnline" checked> Online</label>
+          <label class="sr" for="ovOnlineDato">Dato for online</label><input type="date" id="ovOnlineDato">
+        </div>
+        <div class="ov-kanal">
+          <label class="ov-flueben"><input type="checkbox" id="ovPrint" checked> Papiravisen</label>
+          <label class="sr" for="ovPrintDato">Dato for papiravisen</label><input type="date" id="ovPrintDato">
+          <span class="ov-note" id="ovPrintNote"></span>
+        </div>
         <label class="felt ov-til"><span>Til (jourhavende)</span><input type="email" id="ovTil" placeholder="navn@sn.dk" autocomplete="email"></label>
       </div>
       <p class="ov-filter" id="ovFilter" hidden></p>
@@ -535,7 +547,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-14b"></script>
+<script src="kerne.js?v=2026-12-14d"></script>
 <script>
 (function () {
 'use strict';
@@ -950,21 +962,26 @@ function aabnOverblik() {
     visToast('Siden er kun delvist opdateret. Genindlæs siden (Cmd+Shift+R på Mac, Ctrl+F5 på pc).');
     return;
   }
-  if (!$('#ovDato').value) {
-    let d = view.idag;
-    try { d = PP.naestePrintdag(view.idag, kal()); } catch (e) { /* behold i dag */ }
-    $('#ovDato').value = d;
-  }
+  // Udgangspunkt hver gang: online i dag, print næste papiravis (normalt i morgen)
+  $('#ovOnlineDato').value = view.idag;
+  let p = PP.plusDage(view.idag, 1);
+  try { p = PP.naestePrintdag(view.idag, kal()); } catch (e) { /* behold i morgen */ }
+  $('#ovPrintDato').value = p;
   $('#ovTil').value = ui.jourhavende || '';
   renderOverblik();
   if (!$('#overblik').open) $('#overblik').showModal();
 }
 function renderOverblik() {
-  const dato = $('#ovDato').value;
-  if (!PP.erGyldigDato(dato)) { $('#ovPreview').innerHTML = '<p class="tom">Vælg en dato.</p>'; return; }
+  const print = $('#ovPrint').checked, online = $('#ovOnline').checked;
+  const printDato = $('#ovPrintDato').value, onlineDato = $('#ovOnlineDato').value;
+  $('#ovPrintDato').disabled = !print; $('#ovOnlineDato').disabled = !online;
+  $('#ovPrintNote').textContent = print && PP.erGyldigDato(printDato) && !PP.erPrintdag(printDato, kal()) ? 'Ingen papiravis denne dag' : '';
+  const mangler = !print && !online ? 'Sæt flueben ved online eller papiravisen.'
+    : (print && !PP.erGyldigDato(printDato)) || (online && !PP.erGyldigDato(onlineDato)) ? 'Vælg en dato.' : '';
+  if (mangler) { ovSidst = null; $('#ovPreview').innerHTML = '<p class="tom">' + mangler + '</p>'; $('#ovAntal').textContent = ''; $('#ovAdvarsler').hidden = true; return; }
   const hs = aktive().filter(passerFilter);
   const o = PP.lavOverblik(hs, {
-    dato, print: $('#ovPrint').checked, online: $('#ovOnline').checked,
+    printDato, onlineDato, print, online,
     kommuner: view.kommuner.length ? view.kommuner : ind().kommuner, links: ind().links, kalender: kal()
   });
   ovSidst = o;
@@ -984,7 +1001,7 @@ function renderOverblik() {
   $('#ovMail').href = 'mailto:' + encodeURIComponent(til).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(o.titel) + '&body=' + encodeURIComponent(body);
 }
 $('#knapOverblik').addEventListener('click', aabnOverblik);
-['ovDato', 'ovPrint', 'ovOnline'].forEach((id) => $('#' + id).addEventListener('change', renderOverblik));
+['ovPrintDato', 'ovOnlineDato', 'ovPrint', 'ovOnline'].forEach((id) => $('#' + id).addEventListener('change', renderOverblik));
 $('#ovTil').addEventListener('change', () => { ui.jourhavende = $('#ovTil').value.trim(); gemLS(LS_UI, ui); renderOverblik(); });
 $('#ovKopier').addEventListener('click', async () => {
   if (!ovSidst) return;

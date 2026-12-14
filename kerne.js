@@ -334,7 +334,7 @@
 
   /**
    * Overblik over én dag til en mail: byline, endelig rubrik og link til DrPublish.
-   * opt = { dato, print, online, kommuner (rækkefølge), links, kalender }
+   * opt = { printDato, onlineDato (eller fælles dato), print, online, kommuner (rækkefølge), links, kalender }
    * Returnerer { tekst, html, antal, advarsler: [{ titel, mangler: [...] }] }
    */
   function lavOverblik(historier, opt) {
@@ -352,7 +352,7 @@
       if (!h.artikelId) mangler.push('artikel-id');
       if (!(h.journalister || []).length) mangler.push('byline');
       const rubrik = h.rubrik || h.arbejdsrubrik || 'Uden rubrik';
-      if (mangler.length) advarsler.push({ id: h.id, titel: rubrik, mangler });
+      if (mangler.length && !advarsler.some((a) => a.id === h.id)) advarsler.push({ id: h.id, titel: rubrik, mangler });
       const by = byline(h.journalister);
       const url = h.artikelId ? artikelLink(links.rediger, h.artikelId) : '';
       const foran = tid ? tid.replace(':', '.') + '  ' : '';
@@ -366,41 +366,54 @@
         (url ? '<a href="' + escHtml(url) + '">' + escHtml(url) + '</a>' : '<em>Intet link til DrPublish endnu</em>') + '</p>');
     }
 
-    const titel = 'Overblik for ' + formatLang(opt.dato, true).replace(/^./, (c) => c.toLowerCase());
+    const pDato = opt.printDato || opt.dato;
+    const oDato = opt.onlineDato || opt.dato;
+    const lille = (d, aar) => formatLang(d, aar).replace(/^./, (c) => c.toLowerCase());
+    let titel;
+    if (opt.print && opt.online && pDato !== oDato) titel = 'Overblik: online ' + lille(oDato) + ', papiravis ' + lille(pDato);
+    else if (opt.print && opt.online) titel = 'Overblik for ' + lille(pDato, true);
+    else if (opt.print) titel = 'Overblik for papiravisen ' + lille(pDato, true);
+    else titel = 'Overblik for online ' + lille(oDato, true);
     linjer.push(titel, '');
     html.push('<h2 style="font-size:18px;margin:0 0 12px">' + escHtml(titel) + '</h2>');
+    const medDato = opt.print && opt.online && pDato !== oDato;
 
-    if (opt.print) {
-      linjer.push('PAPIRAVISEN', '');
-      html.push('<h3 style="font-size:16px;margin:16px 0 8px">Papiravisen</h3>');
-      if (!erPrintdag(opt.dato, opt.kalender)) {
+    function printDel() {
+      const h3 = 'Papiravisen' + (medDato ? ' ' + lille(pDato) : '');
+      linjer.push(h3.toUpperCase(), '');
+      html.push('<h3 style="font-size:16px;margin:16px 0 8px">' + escHtml(h3) + '</h3>');
+      if (!erPrintdag(pDato, opt.kalender)) {
         linjer.push('Ingen papiravis denne dag.', '');
         html.push('<p><em>Ingen papiravis denne dag.</em></p>');
-      } else {
-        const paa = hs.filter((h) => h.print && h.printDato === opt.dato);
-        const orden = (opt.kommuner || []).slice();
-        paa.forEach((h) => { if (!orden.includes(h.kommune || '')) orden.push(h.kommune || ''); });
-        let nogen = false;
-        orden.forEach((k) => {
-          const gruppe = paa.filter((h) => (h.kommune || '') === k)
-            .sort((a, b) => (a.rubrik || a.arbejdsrubrik).localeCompare(b.rubrik || b.arbejdsrubrik, 'da'));
-          if (!gruppe.length) return;
-          nogen = true;
-          linjer.push((k || 'Uden kommune').toUpperCase(), '');
-          html.push('<p style="margin:12px 0 6px;text-transform:uppercase;letter-spacing:.04em;font-size:13px"><strong>' + escHtml(k || 'Uden kommune') + '</strong></p>');
-          gruppe.forEach((h) => punkt(h));
-        });
-        if (!nogen) { linjer.push('Intet planlagt til papiravisen.', ''); html.push('<p><em>Intet planlagt til papiravisen.</em></p>'); }
+        return;
       }
+      const paa = hs.filter((h) => h.print && h.printDato === pDato);
+      const orden = (opt.kommuner || []).slice();
+      paa.forEach((h) => { if (!orden.includes(h.kommune || '')) orden.push(h.kommune || ''); });
+      let nogen = false;
+      orden.forEach((k) => {
+        const gruppe = paa.filter((h) => (h.kommune || '') === k)
+          .sort((a, b) => (a.rubrik || a.arbejdsrubrik).localeCompare(b.rubrik || b.arbejdsrubrik, 'da'));
+        if (!gruppe.length) return;
+        nogen = true;
+        linjer.push((k || 'Uden kommune').toUpperCase(), '');
+        html.push('<p style="margin:12px 0 6px;text-transform:uppercase;letter-spacing:.04em;font-size:13px"><strong>' + escHtml(k || 'Uden kommune') + '</strong></p>');
+        gruppe.forEach((h) => punkt(h));
+      });
+      if (!nogen) { linjer.push('Intet planlagt til papiravisen.', ''); html.push('<p><em>Intet planlagt til papiravisen.</em></p>'); }
     }
-    if (opt.online) {
-      linjer.push('ONLINE', '');
-      html.push('<h3 style="font-size:16px;margin:16px 0 8px">Online</h3>');
-      const onl = hs.filter((h) => h.online && h.onlineDato === opt.dato)
+    function onlineDel() {
+      const h3 = 'Online' + (medDato ? ' ' + lille(oDato) : '');
+      linjer.push(h3.toUpperCase(), '');
+      html.push('<h3 style="font-size:16px;margin:16px 0 8px">' + escHtml(h3) + '</h3>');
+      const onl = hs.filter((h) => h.online && h.onlineDato === oDato)
         .sort((a, b) => (a.onlineTid || '99').localeCompare(b.onlineTid || '99'));
       if (!onl.length) { linjer.push('Intet planlagt online.', ''); html.push('<p><em>Intet planlagt online.</em></p>'); }
       onl.forEach((h) => punkt(h, h.onlineTid || ''));
     }
+    // Kronologisk: den tidligste dato først; samme dato giver papiravisen først
+    if (opt.print && opt.online && oDato < pDato) { onlineDel(); printDel(); }
+    else { if (opt.print) printDel(); if (opt.online) onlineDel(); }
     return {
       tekst: linjer.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n',
       html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45">' + html.join('') + '</div>',

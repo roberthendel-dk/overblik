@@ -44,7 +44,7 @@ Under **Indstillinger → Udgivelsesdage**:
 
 Knappen **Generér overblik** samler en dags historier til en mail: endelig rubrik, byline og link til DrPublish.
 
-- Vælg dato (standard er næste papiravis), og om overblikket skal have **Papiravisen** (grupperet pr. kommune), **Online** (sorteret efter tidspunkt) eller begge.
+- Online og papiravisen har hver sin dato. Hver gang dialogen åbnes, står online til i dag og papiravisen til næste papiravis (normalt i morgen, men om lørdagen springes søndag over). Fjern fluebenet ved den del, der ikke skal med. Papiravisen grupperes pr. kommune, og online sorteres efter tidspunkt. Delene står i datoorden.
 - Overblikket følger de valgte kommune- og journalistfiltre.
 - Mangler en historie endelig rubrik, artikel-id eller byline, står den i en rød boks. Klik på historien for at rette den. Bagefter vender du tilbage til overblikket. Indtil da bruges arbejdsrubrikken, mærket „[arbejdsrubrik]“.
 - **Kopiér overblik** kopierer med formatering og klikbare links, så det kan sættes direkte ind i en mail. Programmer uden formatering får ren tekst.
