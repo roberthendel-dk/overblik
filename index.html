@@ -287,7 +287,7 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .visning #knapNy, .visning #knapIndstillinger, .visning [data-flyt], .visning #knapGem, .visning #knapSlet,
 .visning #journalistForslag, .visning .dlg-fod [data-luk]:not(.luk) { display: none !important; }
 .visning .hoved h1::after { content: " – visning"; font-weight: 400; color: var(--grafit); font-size: 18px; }
-.ts-linje { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; padding: 9px 8px 4px; border-top: 1px solid var(--linje); }
+.ts-linje { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dotted var(--linje); }
 .ts-lbl { font-size: 13px; font-weight: 600; }
 .ts-knapper { display: flex; gap: 4px; flex-wrap: wrap; }
 .ts-knap { cursor: pointer; margin-right: 0; font-family: var(--sans); min-height: 26px; }
@@ -818,9 +818,11 @@ function renderDag(d, i, hs, journalistFilter) {
 
   let maerker = '';
   let printHTML = '';
+  let tsHTML = '';
   if (printdag) {
     const ts = tsForDag(d).filter(passerFilter);
     const grupper = printForDag(d, hs, ts);
+    tsHTML = tsLinje(ts);
     const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
     const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
     const haster = presserendeAviser().includes(d);
@@ -835,7 +837,7 @@ function renderDag(d, i, hs, journalistFilter) {
         (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
     }
     printHTML = sektion('print', 'Print', antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
-      medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + tsLinje(ts) + dagBank(d, hs, false) +
+      medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + dagBank(d, hs, false) +
       (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
   } else {
     maerker += '<span class="maerke">Ingen papiravis' + (note ? ' – ' + esc(note) : '') + '</span>';
@@ -862,7 +864,7 @@ function renderDag(d, i, hs, journalistFilter) {
   return '<section class="dag' + (erIDag ? ' idag' : '') + (i === view.mobilDag ? ' vist' : '') + '" aria-label="' + esc(PP.formatLang(d, true)) + '">' +
     '<div class="dag-hoved"><h2 class="dag-navn">' + esc(PP.dagsNavn(d, view.idag)) + '</h2>' +
     '<div class="dag-dato">' + esc(PP.formatLang(d)) + ', uge ' + PP.ugenummer(d) + '</div>' +
-    '<div class="dag-maerker">' + maerker + '</div></div>' +
+    '<div class="dag-maerker">' + maerker + '</div>' + tsHTML + '</div>' +
     sektion('leverancer', 'Leverancer', lev.length + (lev.length === 1 ? ' forventet' : ' forventede') +
       (lev.length ? ' · <span class="' + (lev.every((h) => ERLEVERET.includes(h.produktionsstatus)) ? 'alt-leveret' : '') + '">' +
         lev.filter((h) => ERLEVERET.includes(h.produktionsstatus)).length + ' leveret</span>' : ''), levHTML) +

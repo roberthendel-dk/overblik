@@ -53,7 +53,7 @@ Knappen **Generér overblik** samler en dags historier til en mail: endelig rubr
 
 ## Tid & Sted
 
-Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den vises kun i printsektionen, som en række små knapper med kommunenavn og status.
+Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den står i dagens hoved lige under „Mangler x sider“ som en række små knapper med kommunenavn og status.
 
 - Hver dag starter den forfra: forventet 100 ord og status *Planlagt*. En ændring, f.eks. *Færdig* og faktisk ordtal, gælder kun den dag og den kommune.
 - Klik på en knap for at åbne et forenklet historiekort. Dato, kommune og kanal ligger fast. **Nulstil til standard** fjerner dagens ændring.
