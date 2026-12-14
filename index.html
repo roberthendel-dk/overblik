@@ -175,15 +175,20 @@ a { color: var(--blaa); }
 .s-leveret, .s-redigeret { color: #1f6a36; background: #e4f3e7; border-color: #b4dbbe; }
 .s-faerdig { color: #fff; background: #2a7a43; border-color: #2a7a43; }
 .s-klar { color: var(--blaa); background: var(--blaa-lys); border-color: #c3d3ea; }
-.s-udgivet { color: #fff; background: var(--blaa); border-color: var(--blaa); }
+.s-udgivet { color: #fff; background: #2a7a43; border-color: #2a7a43; }
 .s-udskudt { color: var(--roed); background: var(--roed-lys); border-color: #e7bdb8; }
 /* Farvet kant på rækker, der er i gang eller færdige */
 .h[data-s] { box-shadow: inset 3px 0 0 transparent; }
 .h[data-s="igang"] { box-shadow: inset 3px 0 0 #e0a83a; }
 .h[data-s="leveret"], .h[data-s="redigeret"], .h[data-s="faerdig"] { box-shadow: inset 3px 0 0 #2a7a43; }
-.h[data-s="udgivet"] { box-shadow: inset 3px 0 0 var(--blaa); }
+.h[data-s="udgivet"] { box-shadow: inset 3px 0 0 #2a7a43; }
 .h[data-s="udskudt"] { box-shadow: inset 3px 0 0 var(--roed); }
-.h[data-s="faerdig"] .h-titel, .h[data-s="udgivet"] .h-titel { color: #3a3e42; }
+/* Hele rækken farves: online grøn når udgivet, gul når planlagt; print grøn når færdig */
+.sek-online .h[data-s="udgivet"], .sek-online .h[data-s="udgivet"]:hover,
+.sek-print .h[data-s="faerdig"], .sek-print .h[data-s="faerdig"]:hover { background: #e6f2e9; }
+.sek-online .h[data-s="planlagt"], .sek-online .h[data-s="planlagt"]:hover,
+.sek-online .h[data-s="klar"], .sek-online .h[data-s="klar"]:hover { background: #fcf3d9; box-shadow: inset 3px 0 0 #e0a83a; }
+.sek-online .h[data-s] + .h[data-s], .sek-print .h[data-s="faerdig"] + .h { border-top-color: var(--flade); }
 .alt-leveret { color: #1f6a36; font-weight: 600; }
 .h-meta .mi { white-space: nowrap; }
 .h-meta { line-height: 1.7; }
