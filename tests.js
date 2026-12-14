@@ -235,6 +235,25 @@
       lig(PP.tidOgStedForDag('2026-12-15', [], ind).length, 0);
     });
 
+    t('Kodet visningslink: frem og tilbage, uden Dropbox-adressen i klartekst', () => {
+      const link = 'https://www.dropbox.com/scl/fi/q8testid000eksempel01/produktionsplan.xlsx?rlkey=eksempelnoegle0000000test&dl=0';
+      const kode = PP.kodVisning(link);
+      if (!/^[A-Za-z0-9_-]+$/.test(kode)) throw new Error('ugyldige tegn: ' + kode);
+      if (/dropbox|rlkey|produktionsplan|q8testid/i.test(kode)) throw new Error('adressen kan læses i koden');
+      lig(PP.afkodVisning(kode), PP.dropboxDirekteLink(link));
+      const s = PP.kodVisning('https://www.dropbox.com/s/abc123/plan.xlsx?dl=0');
+      lig(PP.afkodVisning(s), 'https://dl.dropboxusercontent.com/s/abc123/plan.xlsx?dl=1');
+      const st = 'https://www.dropbox.com/scl/fi/a1/b.xlsx?rlkey=k1&st=z9&dl=0';
+      lig(PP.afkodVisning(PP.kodVisning(st)), PP.dropboxDirekteLink(st));
+    });
+    t('Kodet visningslink: ugyldige koder afvises', () => {
+      lig(PP.kodVisning('https://example.com/x'), null);
+      lig(PP.afkodVisning(''), null);
+      lig(PP.afkodVisning('abc'), null);
+      lig(PP.afkodVisning('AAAAAAAAAAAAAAAAAAAA'), null);
+      lig(PP.afkodVisning('<script>alert(1)</script>'), null);
+    });
+
     // --- Excel og fletning ---
     t('Excel-rækker: frem og tilbage uden tab', () => {
       const ind = PP.standardIndstillinger();

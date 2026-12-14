@@ -282,6 +282,48 @@
     return 'https://dl.dropboxusercontent.com' + u.pathname + '?' + p.toString();
   }
 
+  /*
+   * Kodet visningslink: gør Dropbox-adressen ulæselig i visningslinket (?v=…).
+   * Det skjuler adressen for øjet, men er ikke kryptering – den kan afkodes.
+   */
+  const VK = 'produktionsplan';
+  function b64url(bytes) {
+    let s = ''; bytes.forEach((b) => { s += String.fromCharCode(b); });
+    return (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function fraB64url(t) {
+    const s = t.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('binary');
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  }
+  const bland = (bytes) => bytes.map((b, i) => b ^ VK.charCodeAt(i % VK.length) ^ (i * 7 & 255));
+
+  /** Offentligt Dropbox-link → kort kode til ?v=. null hvis det ikke er et Dropbox-fillink. */
+  function kodVisning(link) {
+    const d = dropboxDirekteLink(link);
+    if (!d) return null;
+    const u = new URL(d);
+    const p = new URLSearchParams(u.search); p.delete('dl');
+    let s = u.pathname.replace(/^\/scl\/fi\//, '1').replace(/^\/s\//, '2');
+    const q = p.toString().replace(/^rlkey=/, '!');
+    if (q) s += '?' + q;
+    return b64url(bland(Array.from(new TextEncoder().encode(s))));
+  }
+
+  /** Kode fra ?v= → direkte downloadlink til Dropbox-filen. null hvis koden er ugyldig. */
+  function afkodVisning(kode) {
+    try {
+      if (!/^[A-Za-z0-9_-]{8,600}$/.test(String(kode || ''))) return null;
+      const s = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bland(Array.from(fraB64url(kode)))));
+      const m = /^([12])([^?]+)(?:\?(.*))?$/.exec(s);
+      if (!m) return null;
+      const sti = (m[1] === '1' ? '/scl/fi/' : '/s/') + m[2];
+      const q = (m[3] || '').replace(/^!/, 'rlkey=');
+      return dropboxDirekteLink('https://www.dropbox.com' + sti + (q ? '?' + q : ''));
+    } catch (e) { return null; }
+  }
+
   // ---------- DATA ----------
   const KOMMUNER = ['Faxe', 'Næstved', 'Slagelse', 'Sorø', 'Vordingborg'];
   const PRODUKTIONSSTATUS = ['Idé', 'Planlagt', 'I gang', 'Leveret', 'Redigeret', 'Færdig'];
@@ -584,7 +626,7 @@
     standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage,
     paaskedag, danskeHelligdage,
     sideforbrug, fmtSider,
-    STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink,
+    STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink, kodVisning, afkodVisning,
     KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS,
     nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank, byline, lavOverblik,
     TS_NAVN, tsId, tidOgStedForDag,

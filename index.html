@@ -572,7 +572,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-14f"></script>
+<script src="kerne.js?v=2026-12-14g"></script>
 <script>
 (function () {
 'use strict';
@@ -596,7 +596,10 @@ function gemLS(key, v) {
 
 /* ============ Data ============ */
 /* Visning: ?visning=<offentligt Dropbox-link> viser planen skrivebeskyttet uden login */
-const VIS_KILDE = new URLSearchParams(location.search).get('visning') || '';
+const VIS_PARAM = new URLSearchParams(location.search);
+// ?v=<kode> er det kodede visningslink; ?visning=<link> virker stadig for ældre links
+const VIS_KILDE = VIS_PARAM.get('v') || VIS_PARAM.get('visning') || '';
+const VIS_URL = VIS_PARAM.get('v') ? PP.afkodVisning(VIS_PARAM.get('v')) : PP.dropboxDirekteLink(VIS_PARAM.get('visning'));
 const VISNING = !!VIS_KILDE;
 if (VISNING) document.documentElement.classList.add('visning');
 let data = VISNING ? normaliserData(null) : normaliserData(hent(LS_DATA, null));
@@ -1905,8 +1908,8 @@ const Visning = {
   status(tilstand, tekst) { const el = $('#sync'); el.dataset.tilstand = tilstand; el.textContent = tekst; },
   async hent() {
     if (!VISNING || this.igang) return;
-    const url = PP.dropboxDirekteLink(VIS_KILDE);
-    if (!url) { this.status('fejl', 'Linket er ikke et Dropbox-link til en fil'); return; }
+    const url = VIS_URL;
+    if (!url) { this.status('fejl', 'Visningslinket er ugyldigt – bed om et nyt'); return; }
     this.igang = true;
     try {
       const r = await fetch(url, { cache: 'no-store' });
