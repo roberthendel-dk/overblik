@@ -278,6 +278,10 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .ov-antal { color: var(--grafit); font-size: 13px; }
 #ovAdvarsler ul { margin: 4px 0 0; padding-left: 18px; }
 #ovAdvarsler button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+/* Visning: skjul alt, der ændrer data */
+.visning #knapNy, .visning #knapIndstillinger, .visning [data-flyt], .visning #knapGem, .visning #knapSlet,
+.visning #journalistForslag, .visning .dlg-fod [data-luk]:not(.luk) { display: none !important; }
+.visning .hoved h1::after { content: " – visning"; font-weight: 400; color: var(--grafit); font-size: 18px; }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -547,7 +551,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-14d"></script>
+<script src="kerne.js?v=2026-12-14e"></script>
 <script>
 (function () {
 'use strict';
@@ -570,7 +574,11 @@ function gemLS(key, v) {
 }
 
 /* ============ Data ============ */
-let data = normaliserData(hent(LS_DATA, null));
+/* Visning: ?visning=<offentligt Dropbox-link> viser planen skrivebeskyttet uden login */
+const VIS_KILDE = new URLSearchParams(location.search).get('visning') || '';
+const VISNING = !!VIS_KILDE;
+if (VISNING) document.documentElement.classList.add('visning');
+let data = VISNING ? normaliserData(null) : normaliserData(hent(LS_DATA, null));
 let ui = Object.assign({ foldet: {} }, hent(LS_UI, {}));
 
 function normaliserData(d) {
@@ -589,6 +597,7 @@ const kal = () => data.indstillinger.kalender;
 const aktive = () => data.historier.filter((h) => !h.slettet);
 
 function gem(udenSync) {
+  if (VISNING) { render(); return; } // visningen skriver aldrig noget
   if (!gemLS(LS_DATA, data)) visToast('Kunne ikke gemme i browseren – lageret er fuldt.');
   render();
   if (!udenSync) Dropbox.planlaegGem();
@@ -749,7 +758,9 @@ function render() {
   $('#gitter').innerHTML = dage.map((d, i) => renderDag(d, i, hs, journalistFilter)).join('');
 
   const velkomst = $('#velkommen');
-  if (!data.historier.length && !velkomst) {
+  if (VISNING) {
+    if (velkomst) velkomst.remove();
+  } else if (!data.historier.length && !velkomst) {
     $('#hovedindhold').insertAdjacentHTML('afterbegin',
       '<section class="velkommen" id="velkommen"><h2>Planen er tom</h2>' +
       '<p>Opret den første historie, hent dine data fra Dropbox eller en Excel-fil, eller prøv værktøjet med eksempeldata.</p>' +
@@ -1129,6 +1140,7 @@ function fyldPrintDatoer(aktuel) {
 }
 
 function aabnKort(id, forvalg) {
+  if (VISNING && !id) return;
   const h = id ? data.historier.find((x) => x.id === id) : null;
   if (id && !h) return;
   kortId = h ? h.id : null;
@@ -1164,8 +1176,12 @@ function aabnKort(id, forvalg) {
   $$('[data-fejl]', form).forEach((el) => { el.textContent = ''; });
   $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
   opdaterKortTilstand();
+  if (VISNING) {
+    $$('input, select, textarea', form).forEach((el) => { el.disabled = true; });
+    $('#kortTitel').textContent = 'Historiekort (kun visning)';
+  }
   kortDlg.showModal();
-  if (!h) form.arbejdsrubrik.focus();
+  if (!h && !VISNING) form.arbejdsrubrik.focus();
 }
 
 function laesJournalister() {
@@ -1390,6 +1406,8 @@ function renderIndstillinger() {
       '</div><p id="dbxStatus" style="margin-top:8px">' + esc(Dropbox.statusTekst()) + '</p>' +
       '<h3>Lokal Excel-fil</h3><p>Eksportér planen som Excel til backup, eller importér en fil. Ved import flettes filen ind: den nyeste version af hver historie vinder.</p>' +
       '<div class="tilfoej"><button class="knap" type="button" id="eksporter">Eksportér til Excel</button><button class="knap" type="button" id="importer">Importér Excel-fil</button><button class="knap fare" type="button" id="erstat">Erstat alt med Excel-fil</button></div>' +
+      '<h3>Visning for kolleger</h3><p>Del planen med kolleger, der kun skal kunne se den, via et offentligt Dropbox-link til Excel-filen. Ingen login, ingen redigering.</p>' +
+      '<div class="tilfoej"><a class="knap" href="preview.html">Opret visningslink</a></div>' +
       '<h3>Eksempeldata</h3><p>Tilføjer et par opdigtede historier omkring i dag, så du kan prøve værktøjet.</p>' +
       '<div class="tilfoej"><button class="knap" type="button" data-handling="eksempel">Indlæs eksempeldata</button></div>';
   } else if (indFane === 'links') {
@@ -1573,7 +1591,7 @@ const Dropbox = {
     if (ny) this.cfg.rev = '';
     this.gemCfg();
   },
-  forbundet() { return !!(this.cfg.appKey && this.cfg.refresh); },
+  forbundet() { return !VISNING && !!(this.cfg.appKey && this.cfg.refresh); },
   redirect() { return location.origin + location.pathname; },
   statusTekst() {
     if (!this.cfg.appKey) return 'Angiv app-nøglen for at forbinde.';
@@ -1757,9 +1775,37 @@ function indlaesEksempel() {
   visToast('Eksempeldata er indlæst – historierne har noten „Eksempeldata“');
 }
 
+/* ============ Visning fra offentligt Dropbox-link ============ */
+const Visning = {
+  igang: false,
+  status(tilstand, tekst) { const el = $('#sync'); el.dataset.tilstand = tilstand; el.textContent = tekst; },
+  async hent() {
+    if (!VISNING || this.igang) return;
+    const url = PP.dropboxDirekteLink(VIS_KILDE);
+    if (!url) { this.status('fejl', 'Linket er ikke et Dropbox-link til en fil'); return; }
+    this.igang = true;
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status === 404 ? 'Filen findes ikke længere – linket er måske slettet' : 'Dropbox svarede ' + r.status);
+      data = normaliserData(await Excel.fraBytes(await r.arrayBuffer()));
+      render();
+      this.status('ok', 'Visning · hentet ' + new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }));
+    } catch (e) {
+      this.status('fejl', 'Kunne ikke hente planen fra Dropbox');
+      visToast(e.message === 'Failed to fetch' ? 'Dropbox kunne ikke nås. Tjek linket og internetforbindelsen.' : e.message);
+    } finally { this.igang = false; }
+  }
+};
+
 /* ============ Start ============ */
 laesURL();
 render();
+if (VISNING) {
+  Visning.status('arbejder', 'Henter planen…');
+  Visning.hent();
+  setInterval(() => { if (document.visibilityState === 'visible') Visning.hent(); }, 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Visning.hent(); });
+}
 (async () => {
   await Dropbox.modtagKode();
   laesURL();
@@ -1779,7 +1825,7 @@ setInterval(() => {
 }, 30000);
 setInterval(() => { if (document.visibilityState === 'visible' && Dropbox.forbundet()) Dropbox.synk(false, false); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Dropbox.forbundet()) Dropbox.synk(false, false); });
-window.addEventListener('storage', (e) => { if (e.key === LS_DATA) { data = normaliserData(hent(LS_DATA, null)); render(); } });
+window.addEventListener('storage', (e) => { if (!VISNING && e.key === LS_DATA) { data = normaliserData(hent(LS_DATA, null)); render(); } });
 window.addEventListener('resize', () => { const m = erMobil(); if (m !== window.__ppMobil) { window.__ppMobil = m; render(); } });
 window.__ppMobil = erMobil();
 })();

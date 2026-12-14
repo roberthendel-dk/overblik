@@ -265,6 +265,23 @@
     return String(skabelon).split('[ID]').join(encodeURIComponent(id));
   }
 
+  // ---------- DROPBOX: OFFENTLIGT LINK ----------
+  /**
+   * Gør et offentligt Dropbox-link til en fil om til et direkte downloadlink,
+   * der kan hentes uden login. Returnerer null, hvis det ikke er et fillink fra Dropbox.
+   */
+  function dropboxDirekteLink(input) {
+    let u;
+    try { u = new URL(String(input || '').trim()); } catch (e) { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    if (!/^(www\.|dl\.)?dropbox\.com$|^dl\.dropboxusercontent\.com$/i.test(u.hostname)) return null;
+    if (!/^\/(scl\/fi|s)\//.test(u.pathname)) return null; // kun links til en enkelt fil
+    const p = new URLSearchParams(u.search);
+    p.delete('dl'); p.delete('raw');
+    p.set('dl', '1');
+    return 'https://dl.dropboxusercontent.com' + u.pathname + '?' + p.toString();
+  }
+
   // ---------- DATA ----------
   const KOMMUNER = ['Faxe', 'Næstved', 'Slagelse', 'Sorø', 'Vordingborg'];
   const PRODUKTIONSSTATUS = ['Idé', 'Planlagt', 'I gang', 'Leveret', 'Redigeret', 'Færdig'];
@@ -538,7 +555,7 @@
     standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage,
     paaskedag, danskeHelligdage,
     sideforbrug, fmtSider,
-    STANDARD_LINKS, udtraekArtikelId, artikelLink,
+    STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink,
     KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS,
     nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank, byline, lavOverblik,
     KOLONNER, tilArk, fraArk

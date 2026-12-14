@@ -195,6 +195,21 @@
       lig(o.antal, 0);
     });
 
+    // --- Offentligt Dropbox-link ---
+    t('Offentligt Dropbox-link bliver til direkte download', () => {
+      lig(PP.dropboxDirekteLink('https://www.dropbox.com/scl/fi/abc123/produktionsplan.xlsx?rlkey=xyz&st=q1&dl=0'),
+        'https://dl.dropboxusercontent.com/scl/fi/abc123/produktionsplan.xlsx?rlkey=xyz&st=q1&dl=1');
+      lig(PP.dropboxDirekteLink('https://www.dropbox.com/s/abc/plan.xlsx?dl=0'), 'https://dl.dropboxusercontent.com/s/abc/plan.xlsx?dl=1');
+      lig(PP.dropboxDirekteLink(' https://dl.dropboxusercontent.com/scl/fi/a/b.xlsx?rlkey=k&raw=1 '), 'https://dl.dropboxusercontent.com/scl/fi/a/b.xlsx?rlkey=k&dl=1');
+    });
+    t('Andre links afvises', () => {
+      lig(PP.dropboxDirekteLink('https://www.dropbox.com/scl/fo/mappe?rlkey=x'), null, 'mappelink');
+      lig(PP.dropboxDirekteLink('https://evil.example.com/scl/fi/a/b.xlsx'), null);
+      lig(PP.dropboxDirekteLink('https://dropbox.com.evil.com/scl/fi/a/b.xlsx'), null);
+      lig(PP.dropboxDirekteLink('javascript:alert(1)'), null);
+      lig(PP.dropboxDirekteLink(''), null);
+    });
+
     // --- Excel og fletning ---
     t('Excel-rækker: frem og tilbage uden tab', () => {
       const ind = PP.standardIndstillinger();
