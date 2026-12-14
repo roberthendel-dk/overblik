@@ -156,6 +156,33 @@
       lig([ud.historier[0].online, ud.historier[0].print, ud.historier[0].onlineDato, ud.historier[0].printDato], [true, true, '', '']);
     });
 
+    // --- Overblik til mail ---
+    t('Byline på dansk', () => {
+      lig(PP.byline(['Anne Holm']), 'Af Anne Holm');
+      lig(PP.byline(['Anne Holm', 'Bo Jensen']), 'Af Anne Holm og Bo Jensen');
+      lig(PP.byline(['A', 'B', 'C']), 'Af A, B og C');
+      lig(PP.byline([]), '');
+    });
+    t('Overblik: rubrik, byline og DrPublish-link pr. kommune', () => {
+      const hs = [
+        PP.nyHistorie({ id: '1', rubrik: 'Ny skole i Næstved', journalister: ['Anne Holm'], kommune: 'Næstved', artikelId: '111', print: true, printDato: '2026-12-15' }),
+        PP.nyHistorie({ id: '2', arbejdsrubrik: 'Bager fylder 90', journalister: [], kommune: 'Faxe', print: true, printDato: '2026-12-15' }),
+        PP.nyHistorie({ id: '3', rubrik: 'Andet døgn', kommune: 'Faxe', print: true, printDato: '2026-12-16' })
+      ];
+      const o = PP.lavOverblik(hs, { dato: '2026-12-15', print: true, online: false, kommuner: ['Faxe', 'Næstved'] });
+      lig(o.antal, 2);
+      if (o.tekst.indexOf('https://sndk.drpublish.aptoma.no/#write?id=111') < 0) throw new Error('link mangler');
+      if (o.tekst.indexOf('Af Anne Holm') < 0) throw new Error('byline mangler');
+      if (o.tekst.indexOf('FAXE') > o.tekst.indexOf('NÆSTVED')) throw new Error('kommunerækkefølge');
+      if (o.tekst.indexOf('Andet døgn') >= 0) throw new Error('forkert dag med');
+      lig(o.advarsler.map((a) => a.mangler), [['endelig rubrik', 'artikel-id', 'byline']]);
+    });
+    t('Overblik på søndag: ingen papiravis', () => {
+      const o = PP.lavOverblik([], { dato: '2026-12-13', print: true, online: true, kommuner: [] });
+      if (o.tekst.indexOf('Ingen papiravis') < 0) throw new Error('mangler besked');
+      lig(o.antal, 0);
+    });
+
     // --- Excel og fletning ---
     t('Excel-rækker: frem og tilbage uden tab', () => {
       const ind = PP.standardIndstillinger();

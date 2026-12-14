@@ -40,6 +40,16 @@ Under **Indstillinger → Udgivelsesdage**:
 
 **Næste papiravis** øverst er første udgivelsesdag efter i dag. Når du sætter flueben i „Skal i papiravisen“ i historiekortet, foreslås første papiravis efter leveringsdatoen. Datovælgeren viser kun dage med papiravis.
 
+## Generér overblik til jourhavende
+
+Knappen **Generér overblik** samler en dags historier til en mail: endelig rubrik, byline og link til DrPublish.
+
+- Vælg dato (standard er næste papiravis), og om overblikket skal have **Papiravisen** (grupperet pr. kommune), **Online** (sorteret efter tidspunkt) eller begge.
+- Overblikket følger de valgte kommune- og journalistfiltre.
+- Mangler en historie endelig rubrik, artikel-id eller byline, står den i en rød boks. Klik på historien for at rette den. Bagefter vender du tilbage til overblikket. Indtil da bruges arbejdsrubrikken, mærket „[arbejdsrubrik]“.
+- **Kopiér overblik** kopierer med formatering og klikbare links, så det kan sættes direkte ind i en mail. Programmer uden formatering får ren tekst.
+- **Åbn i mail** åbner en ny mail med emne og tekst. Skriv jourhavendes adresse i feltet *Til*. Den huskes i browseren. Meget lange overblik forkortes i mailen, så brug **Kopiér overblik** til dem.
+
 ## Artikelbank (ukendt udgivelsesdato)
 
 En historie kan skulle online eller i papiravisen uden at have en dato endnu. Sæt flueben i **Dato ukendt – læg i artikelbanken** under Online og/eller Print i historiekortet.

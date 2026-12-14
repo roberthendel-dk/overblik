@@ -262,6 +262,16 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .ukendt { grid-column: 1 / -1; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13.5px; min-height: 32px; }
 #knapBank .antal { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--papir); border: 1px solid var(--linje); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 #knapBank .antal:empty { display: none; }
+.ov-valg { display: flex; gap: 12px 18px; align-items: flex-end; flex-wrap: wrap; }
+.ov-valg .felt { min-width: 160px; }
+.ov-til { flex: 1; min-width: 220px; }
+.ov-flueben { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; cursor: pointer; }
+.ov-filter { color: var(--grafit); font-size: 13px; margin: 10px 0 0; }
+.ov-preview { margin-top: 14px; border: 1px solid var(--linje); border-radius: var(--r); padding: 16px 18px; background: var(--flade); max-height: 52vh; overflow: auto; }
+.ov-preview a { overflow-wrap: anywhere; }
+.ov-antal { color: var(--grafit); font-size: 13px; }
+#ovAdvarsler ul { margin: 4px 0 0; padding-left: 18px; }
+#ovAdvarsler button { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -350,6 +360,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
   <div class="naeste" id="naeste"></div>
   <div class="hoejre">
     <span class="sync" id="sync" data-tilstand="lokal" role="status" aria-live="polite">Gemt i browseren</span>
+    <button class="knap" id="knapOverblik" type="button">Generér overblik</button>
     <button class="knap" id="knapBank" type="button">Artikelbank <span class="antal" id="bankAntal"></span></button>
     <button class="knap" id="knapIndstillinger" type="button">Indstillinger</button>
     <button class="knap primaer" id="knapNy" type="button">Ny historie</button>
@@ -466,6 +477,34 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
       </div>
     </div>
   </form>
+</dialog>
+
+<!-- Overblik til mail -->
+<dialog id="overblik" aria-labelledby="ovTitel">
+  <div class="dlg">
+    <div class="dlg-hoved">
+      <h2 id="ovTitel">Generér overblik</h2>
+      <button class="knap luk" type="button" data-luk>Luk</button>
+    </div>
+    <div class="dlg-krop">
+      <div class="ov-valg">
+        <label class="felt"><span>Dato</span><input type="date" id="ovDato"></label>
+        <label class="ov-flueben"><input type="checkbox" id="ovPrint" checked> Papiravisen</label>
+        <label class="ov-flueben"><input type="checkbox" id="ovOnline"> Online</label>
+        <label class="felt ov-til"><span>Til (jourhavende)</span><input type="email" id="ovTil" placeholder="navn@sn.dk" autocomplete="email"></label>
+      </div>
+      <p class="ov-filter" id="ovFilter" hidden></p>
+      <div class="advarsel" id="ovAdvarsler" hidden></div>
+      <div class="ov-preview" id="ovPreview" aria-label="Forhåndsvisning"></div>
+    </div>
+    <div class="dlg-fod">
+      <span class="ov-antal" id="ovAntal"></span>
+      <div class="hoejre">
+        <a class="knap" id="ovMail">Åbn i mail</a>
+        <button class="knap primaer" type="button" id="ovKopier">Kopiér overblik</button>
+      </div>
+    </div>
+  </div>
 </dialog>
 
 <!-- Artikelbank -->
@@ -903,6 +942,71 @@ $('#knapNulstil').addEventListener('click', () => { view.kommuner = []; view.jou
 $('#knapNy').addEventListener('click', () => aabnKort(null));
 $('#knapIndstillinger').addEventListener('click', () => aabnIndstillinger());
 
+/* ============ Overblik til mail ============ */
+let fraOverblik = false;
+let ovSidst = null;
+function aabnOverblik() {
+  if (!$('#ovDato').value) {
+    let d = view.idag;
+    try { d = PP.naestePrintdag(view.idag, kal()); } catch (e) { /* behold i dag */ }
+    $('#ovDato').value = d;
+  }
+  $('#ovTil').value = ui.jourhavende || '';
+  renderOverblik();
+  if (!$('#overblik').open) $('#overblik').showModal();
+}
+function renderOverblik() {
+  const dato = $('#ovDato').value;
+  if (!PP.erGyldigDato(dato)) { $('#ovPreview').innerHTML = '<p class="tom">Vælg en dato.</p>'; return; }
+  const hs = aktive().filter(passerFilter);
+  const o = PP.lavOverblik(hs, {
+    dato, print: $('#ovPrint').checked, online: $('#ovOnline').checked,
+    kommuner: view.kommuner.length ? view.kommuner : ind().kommuner, links: ind().links, kalender: kal()
+  });
+  ovSidst = o;
+  $('#ovPreview').innerHTML = o.html;
+  $('#ovAntal').textContent = o.antal + (o.antal === 1 ? ' historie' : ' historier');
+  const filtre = view.kommuner.concat(view.journalister);
+  $('#ovFilter').hidden = !filtre.length;
+  $('#ovFilter').textContent = filtre.length ? 'Kun ' + filtre.join(', ') + ' – samme filtre som overblikket.' : '';
+  const adv = $('#ovAdvarsler');
+  if (o.advarsler.length) {
+    adv.innerHTML = '<strong>' + o.advarsler.length + (o.advarsler.length === 1 ? ' historie mangler' : ' historier mangler') + ' noget:</strong><ul>' +
+      o.advarsler.map((a) => '<li><button type="button" data-ov-aabn="' + esc(a.id) + '">' + esc(a.titel) + '</button> – ' + esc(a.mangler.join(', ')) + '</li>').join('') + '</ul>';
+    adv.hidden = false;
+  } else adv.hidden = true;
+  const til = $('#ovTil').value.trim();
+  const body = o.tekst.length > 1800 ? o.tekst.slice(0, 1800) + '\n…\n(Overblikket er forkortet – brug „Kopiér overblik“ for hele teksten.)' : o.tekst;
+  $('#ovMail').href = 'mailto:' + encodeURIComponent(til).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(o.titel) + '&body=' + encodeURIComponent(body);
+}
+$('#knapOverblik').addEventListener('click', aabnOverblik);
+['ovDato', 'ovPrint', 'ovOnline'].forEach((id) => $('#' + id).addEventListener('change', renderOverblik));
+$('#ovTil').addEventListener('change', () => { ui.jourhavende = $('#ovTil').value.trim(); gemLS(LS_UI, ui); renderOverblik(); });
+$('#ovKopier').addEventListener('click', async () => {
+  if (!ovSidst) return;
+  try {
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([ovSidst.html], { type: 'text/html' }),
+        'text/plain': new Blob([ovSidst.tekst], { type: 'text/plain' })
+      })]);
+    } else await navigator.clipboard.writeText(ovSidst.tekst);
+    visToast('Overblikket er kopieret – indsæt det i mailen');
+  } catch (e) {
+    // Sidste udvej: markér forhåndsvisningen, så den kan kopieres manuelt
+    const sel = window.getSelection(); const rng = document.createRange();
+    rng.selectNodeContents($('#ovPreview')); sel.removeAllRanges(); sel.addRange(rng);
+    visToast('Kunne ikke kopiere automatisk. Teksten er markeret – tryk Cmd+C eller Ctrl+C.');
+  }
+});
+$('#ovAdvarsler').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ov-aabn]');
+  if (!b) return;
+  fraOverblik = true;
+  $('#overblik').close();
+  aabnKort(b.dataset.ovAabn);
+});
+
 /* ============ Artikelbank ============ */
 let fraBank = false;
 function kanalHTML(navn, til, dato, tid) {
@@ -933,6 +1037,7 @@ $('#bankListe').addEventListener('click', (e) => {
   aabnKort(b.dataset.bankAabn);
 });
 $('#kort').addEventListener('close', () => {
+  if (fraOverblik) { fraOverblik = false; renderOverblik(); $('#overblik').showModal(); return; }
   if (fraBank) { fraBank = false; renderBank(); $('#bank').showModal(); }
 });
 
