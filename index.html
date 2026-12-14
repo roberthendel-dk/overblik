@@ -116,6 +116,16 @@ a { color: var(--blaa); }
 .sek-knap .pil { width: 10px; color: var(--grafit); transition: transform .15s; display: inline-block; }
 .sek-knap[aria-expanded="false"] .pil { transform: rotate(-90deg); }
 .sek-titel { font: 700 15px/1.2 var(--serif); }
+/* Leverancer og Online som hver sin boks med farvet stribe, så de ikke flyder sammen */
+.sektion.sek-leverancer, .sektion.sek-online {
+  margin: 12px 12px 0; background: var(--flade); border: 1px solid var(--linje); border-radius: 2px;
+}
+.sektion.sek-leverancer { border-top: 3px solid #8a8f94; }
+.sektion.sek-online { border-top: 3px solid var(--blaa); }
+.sek-online .sek-titel { color: var(--blaa); }
+.sek-leverancer .sek-knap, .sek-online .sek-knap { padding-left: 12px; padding-right: 12px; }
+.sek-leverancer .sek-krop, .sek-online .sek-krop { padding: 0 6px 8px; }
+.sek-leverancer .h:hover, .sek-online .h:hover { background: var(--papir); }
 .sek-antal { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--grafit); font-size: 13px; }
 .sek-krop { padding: 0 10px 12px; }
 .sek-krop[hidden] { display: none; }
@@ -842,6 +852,7 @@ function renderDag(d, i, hs, journalistFilter) {
     const haster = presserendeAviser().includes(d);
     if (erEkstra) maerker += '<span class="maerke ekstra">' + esc(note || 'Ekstra udgivelse') + '</span>';
     if (mangler > 0.05) maerker += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
+    maerker += '<span class="maerke">' + antalPrint + ' til print</span>';
     const medStof = grupper.filter((g) => g.historier.length);
     const udenStof = grupper.filter((g) => !g.historier.length);
     let tommeHTML = '';
@@ -947,7 +958,7 @@ function renderKommune(g, journalistFilter, haster) {
   }).join('');
   return '<div class="kommune"><div class="kom-hoved"><span class="kom-navn">' + esc(g.kommune) + '</span>' +
     (antal ? '<span class="dummy" aria-hidden="true">' + dummy + '</span>' : '') + '</div>' +
-    '<div class="kom-tal">' + tal + diff + '</div>' + rows + '</div>';
+    '<div class="kom-tal">' + tal + diff + '<span>' + g.historier.length + (g.historier.length === 1 ? ' historie' : ' historier') + '</span></div>' + rows + '</div>';
 }
 
 function renderFiltre() {
