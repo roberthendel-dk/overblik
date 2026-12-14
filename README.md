@@ -57,6 +57,7 @@ Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den vises kun i
 
 - Hver dag starter den forfra: forventet 100 ord og status *Planlagt*. En ændring, f.eks. *Færdig* og faktisk ordtal, gælder kun den dag og den kommune.
 - Klik på en knap for at åbne et forenklet historiekort. Dato, kommune og kanal ligger fast. **Nulstil til standard** fjerner dagens ændring.
+- **Klarmeld** i kortet sætter status til *Færdig* og gemmer med det samme. Knappen for kommunen bliver grøn. **Fjern klarmelding** sætter den tilbage til *Planlagt*.
 - Artikel-id'et i DrPublish er det samme hver dag. Angiv det én gang pr. kommune, enten i historiekortet eller under **Indstillinger › Sidemål › Tid & Sted**.
 - Tid & Sted tæller med i sideforbruget og kommer med i overblikket til jourhavende. Den vises ikke under Leverancer, Online eller i artikelbanken.
 - Funktionen kan slås fra, og det forventede ordtal kan ændres, under **Indstillinger › Sidemål**.

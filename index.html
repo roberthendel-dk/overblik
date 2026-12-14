@@ -298,6 +298,9 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .dagbank-r { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap; padding: 3px 0; }
 .dagbank-r .h-titel { font-weight: 600; font-size: 13.5px; }
 .dagbank-meta { font-size: 12px; color: var(--grafit); }
+.knap.klar { background: #2a7a43; color: #fff; border-color: #2a7a43; }
+.knap.klar:hover { background: #22663a; }
+.knap.klar.er-klar { background: var(--flade); color: #1f6a36; border-color: #b4dbbe; }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -500,6 +503,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
       <button class="knap fare" type="button" id="knapSlet">Slet historie</button>
       <div class="hoejre">
         <button class="knap" type="button" data-luk>Annuller</button>
+        <button class="knap klar" type="button" id="knapKlar" hidden>Klarmeld</button>
         <button class="knap primaer" type="submit" id="knapGem">Gem</button>
       </div>
     </div>
@@ -1243,6 +1247,7 @@ function aabnKort(id, forvalg) {
 let kortFast = null;
 function saetFastTilstand(h) {
   kortFast = h;
+  $('#knapKlar').hidden = !h || VISNING;
   $$('[data-ikke-fast]', form).forEach((el) => { el.hidden = !!h; });
   form.kommune.disabled = !!h;
   const hj = $('#artikelHjaelp');
@@ -1251,6 +1256,9 @@ function saetFastTilstand(h) {
     hj.textContent = 'Gælder ' + PP.TS_NAVN + ' i ' + h.kommune + ' alle dage.';
     $('#kortTitel').textContent = PP.TS_NAVN + ' – ' + h.kommune + ', ' + PP.formatLang(h.printDato).replace(/^./, (c) => c.toLowerCase());
     $('#knapSlet').textContent = 'Nulstil til standard';
+    const erKlar = h.produktionsstatus === 'Færdig';
+    $('#knapKlar').textContent = erKlar ? 'Fjern klarmelding' : 'Klarmeld';
+    $('#knapKlar').classList.toggle('er-klar', erKlar);
     $('#knapSlet').hidden = !!h.virtuel;
   } else $('#knapSlet').textContent = 'Slet historie';
 }
@@ -1406,6 +1414,15 @@ form.addEventListener('submit', (e) => {
   gemHistorie(h);
   kortDlg.close();
   visToast(kortFast ? PP.TS_NAVN + ' i ' + h.kommune + ' er gemt' : gammel ? 'Historien er gemt' : 'Historien er oprettet');
+});
+// Klarmeld Tid & Sted: sæt status Færdig (eller tilbage til Planlagt) og gem med det samme
+$('#knapKlar').addEventListener('click', () => {
+  if (!kortFast) return;
+  const klar = form.produktionsstatus.value !== 'Færdig';
+  form.produktionsstatus.value = klar ? 'Færdig' : 'Planlagt';
+  const k = kortFast.kommune;
+  form.requestSubmit();
+  visToast(PP.TS_NAVN + ' i ' + k + (klar ? ' er klarmeldt' : ' er ikke længere klarmeldt'));
 });
 $('#knapSlet').addEventListener('click', () => {
   if (kortFast) {
