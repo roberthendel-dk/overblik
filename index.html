@@ -142,7 +142,7 @@ a { color: var(--blaa); }
   position: relative; display: grid; grid-template-columns: 44px 1fr auto; gap: 2px 8px;
   padding: 7px 8px; border-radius: var(--r); cursor: pointer;
 }
-.h:hover { background: var(--flade); box-shadow: inset 0 0 0 1px var(--linje); }
+.h:hover { background: var(--flade); outline: 1px solid var(--linje); outline-offset: -1px; }
 .h + .h { border-top: 1px solid var(--linje-svag); }
 .h:hover + .h { border-top-color: transparent; }
 .h-tid { font-variant-numeric: tabular-nums; color: var(--grafit); font-size: 13px; padding-top: 1px; }
@@ -162,13 +162,31 @@ a { color: var(--blaa); }
 .ikon[aria-disabled="true"]:hover { color: var(--grafit); border-color: transparent; background: none; }
 .ikon svg { width: 15px; height: 15px; }
 
-.status { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.status::before { content: ""; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 1px; }
-.status[data-niveau="1"]::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
-.status[data-niveau="2"]::before { background: currentColor; }
-.status[data-niveau="2"] { color: var(--blaek); }
-.status.udgivet { color: var(--blaa); }
-.status.udskudt { color: var(--roed); }
+/* Statusmærker: farve og ikon følges ad, så status kan læses uden farvesyn */
+.status {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; vertical-align: 1px;
+  font-size: 11.5px; font-weight: 600; line-height: 1; padding: 3px 7px 3px 5px; margin-right: 6px;
+  border-radius: 999px; border: 1px solid transparent; color: var(--grafit); background: var(--flade); border-color: var(--linje);
+}
+.status svg { width: 12px; height: 12px; flex: none; }
+.s-ide { color: #6b7076; background: transparent; border-style: dashed; }
+.s-planlagt { color: #3d5470; background: #eef2f7; border-color: #cfd9e6; }
+.s-igang { color: #8a5300; background: #fcf1dc; border-color: #edd3a0; }
+.s-leveret, .s-redigeret { color: #1f6a36; background: #e4f3e7; border-color: #b4dbbe; }
+.s-faerdig { color: #fff; background: #2a7a43; border-color: #2a7a43; }
+.s-klar { color: var(--blaa); background: var(--blaa-lys); border-color: #c3d3ea; }
+.s-udgivet { color: #fff; background: var(--blaa); border-color: var(--blaa); }
+.s-udskudt { color: var(--roed); background: var(--roed-lys); border-color: #e7bdb8; }
+/* Farvet kant på rækker, der er i gang eller færdige */
+.h[data-s] { box-shadow: inset 3px 0 0 transparent; }
+.h[data-s="igang"] { box-shadow: inset 3px 0 0 #e0a83a; }
+.h[data-s="leveret"], .h[data-s="redigeret"], .h[data-s="faerdig"] { box-shadow: inset 3px 0 0 #2a7a43; }
+.h[data-s="udgivet"] { box-shadow: inset 3px 0 0 var(--blaa); }
+.h[data-s="udskudt"] { box-shadow: inset 3px 0 0 var(--roed); }
+.h[data-s="faerdig"] .h-titel, .h[data-s="udgivet"] .h-titel { color: #3a3e42; }
+.alt-leveret { color: #1f6a36; font-weight: 600; }
+.h-meta .mi { white-space: nowrap; }
+.h-meta { line-height: 1.7; }
 
 /* Print pr. kommune med ombrydningsdummy */
 .kommune { padding: 8px 8px 10px; }
@@ -191,7 +209,7 @@ a { color: var(--blaa); }
 .side.over { border-style: dashed; border-color: var(--grafit); }
 .side.over i { background: var(--grafit); }
 .side.tomt-maal { border-color: var(--roed); }
-.kommune .h { padding-left: 4px; padding-right: 4px; grid-template-columns: 1fr auto; }
+.kommune .h { padding-left: 10px; padding-right: 4px; grid-template-columns: 1fr auto; }
 .kommune .h-titel, .kommune .h-meta { grid-column: 1; }
 .kommune .h-links { grid-column: 2; }
 
@@ -588,16 +606,32 @@ const fmtOrd = (h) => {
   if (!o.ord) return '';
   return (o.faktisk ? '' : 'ca. ') + o.ord.toLocaleString('da-DK') + ' ord';
 };
-function statusHTML(s) {
-  const lav = ['Idé', 'Planlagt'], mid = ['I gang', 'Leveret'];
-  const niveau = lav.includes(s) ? 0 : mid.includes(s) ? 1 : 2;
-  return '<span class="status" data-niveau="' + niveau + '">' + esc(s) + '</span>';
+/* Status: farve og ikon pr. status. Ukendte statusser (fra Excel) vises neutralt. */
+const IK = {
+  prik: '<circle cx="8" cy="8" r="5" stroke-dasharray="2 2.2"/>',
+  ring: '<circle cx="8" cy="8" r="5"/>',
+  halv: '<circle cx="8" cy="8" r="5"/><path d="M8 3a5 5 0 0 1 0 10z" fill="currentColor"/>',
+  flueben: '<path d="M3.5 8.5l3 3 6-7"/>',
+  dobbelt: '<path d="M1.5 8.5l3 3 6-7M7.5 11.5l.5.5 6-7"/>',
+  ur: '<circle cx="8" cy="8" r="5"/><path d="M8 5.5V8l1.8 1.2"/>',
+  pause: '<path d="M6 4.5v7M10 4.5v7"/>'
+};
+const STATUS = {
+  'Idé': ['ide', 'prik'], 'Planlagt': ['planlagt', 'ring'], 'I gang': ['igang', 'halv'],
+  'Leveret': ['leveret', 'flueben'], 'Redigeret': ['redigeret', 'flueben'], 'Færdig': ['faerdig', 'dobbelt']
+};
+const UDG_STATUS = {
+  'Planlagt': ['planlagt', 'ring'], 'Klar til udgivelse': ['klar', 'ur'],
+  'Udgivet': ['udgivet', 'flueben'], 'Udskudt': ['udskudt', 'pause']
+};
+const ERLEVERET = ['Leveret', 'Redigeret', 'Færdig'];
+function pille(s, kort) {
+  const [cls, ik] = kort[s] || ['ukendt', 'ring'];
+  return '<span class="status s-' + cls + '"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IK[ik] + '</svg>' + esc(s || 'Ingen status') + '</span>';
 }
-function udgStatusHTML(s) {
-  const cls = s === 'Udgivet' ? 'udgivet' : s === 'Udskudt' ? 'udskudt' : '';
-  const niveau = s === 'Udgivet' ? 2 : s === 'Klar til udgivelse' ? 1 : 0;
-  return '<span class="status ' + cls + '" data-niveau="' + niveau + '">' + esc(s) + '</span>';
-}
+const statusHTML = (s) => pille(s, STATUS);
+const udgStatusHTML = (s) => pille(s, UDG_STATUS);
+const statusKlasse = (s, kort) => (kort[s] || ['ukendt'])[0];
 const IKON_REDIGER = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>';
 const IKON_SE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5V13H3V4h3.5"/></svg>';
 
@@ -615,10 +649,12 @@ function linksHTML(h) {
 }
 function raekke(h, tid, meta, onlineTitel) {
   const t = onlineTitel ? (h.rubrik || h.arbejdsrubrik || 'Uden rubrik') : titel(h);
-  return '<div class="h" data-id="' + esc(h.id) + '">' +
+  const s = onlineTitel ? statusKlasse(h.udgivelsesstatus, UDG_STATUS) : statusKlasse(h.produktionsstatus, STATUS);
+  const pil = onlineTitel ? udgStatusHTML(h.udgivelsesstatus) : statusHTML(h.produktionsstatus);
+  return '<div class="h" data-s="' + s + '" data-id="' + esc(h.id) + '">' +
     (tid !== null ? '<div class="h-tid">' + esc(tid) + '</div>' : '') +
     '<button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(t) + '</button>' +
-    '<div class="h-meta">' + meta.filter(Boolean).join('<span class="sep">/</span>') + '</div>' +
+    '<div class="h-meta">' + pil + meta.filter(Boolean).map((m) => '<span class="mi">' + m + '</span>').join('<span class="sep">/</span>') + '</div>' +
     linksHTML(h) + '</div>';
 }
 
@@ -719,10 +755,10 @@ function renderDag(d, i, hs, journalistFilter) {
   }
 
   const levHTML = lev.length ? lev.map((h) => raekke(h, h.leveringTid ? fmtTid(h.leveringTid) : '–',
-    [esc(jListe(h)), esc(h.kommune || 'Uden kommune'), fmtOrd(h) ? esc(fmtOrd(h)) : '', statusHTML(h.produktionsstatus)])).join('')
+    [esc(jListe(h)), esc(h.kommune || 'Uden kommune'), fmtOrd(h) ? esc(fmtOrd(h)) : ''])).join('')
     : '<div class="tom">Ingen forventede leverancer</div>';
   const onlHTML = onl.length ? onl.map((h) => raekke(h, h.onlineTid ? fmtTid(h.onlineTid) : '–',
-    [esc(jListe(h)), esc(h.kommune || 'Uden kommune'), udgStatusHTML(h.udgivelsesstatus)], true)).join('')
+    [esc(jListe(h)), esc(h.kommune || 'Uden kommune')], true)).join('')
     : '<div class="tom">Ingen onlinehistorier</div>';
 
   const erIDag = d === view.idag;
@@ -730,7 +766,9 @@ function renderDag(d, i, hs, journalistFilter) {
     '<div class="dag-hoved"><h2 class="dag-navn">' + esc(PP.dagsNavn(d, view.idag)) + '</h2>' +
     '<div class="dag-dato">' + esc(PP.formatLang(d)) + ', uge ' + PP.ugenummer(d) + '</div>' +
     '<div class="dag-maerker">' + maerker + '</div></div>' +
-    sektion('leverancer', 'Leverancer', lev.length + (lev.length === 1 ? ' forventet' : ' forventede'), levHTML) +
+    sektion('leverancer', 'Leverancer', lev.length + (lev.length === 1 ? ' forventet' : ' forventede') +
+      (lev.length ? ' · <span class="' + (lev.every((h) => ERLEVERET.includes(h.produktionsstatus)) ? 'alt-leveret' : '') + '">' +
+        lev.filter((h) => ERLEVERET.includes(h.produktionsstatus)).length + ' leveret</span>' : ''), levHTML) +
     sektion('online', 'Online', onl.length + (onl.length === 1 ? ' historie' : ' historier'), onlHTML) +
     printHTML + '</section>';
 }
@@ -769,7 +807,7 @@ function renderKommune(g, journalistFilter, haster) {
   const rows = g.historier.map((h) => {
     const o = PP.ordtal(h);
     return raekke(h, null, [esc(jListe(h)), fmtOrd(h) ? esc(fmtOrd(h)) : 'Ordtal mangler',
-      o.ord ? PP.fmtSider(PP.sideforbrug(o.ord, ind().ordPrSide)) + ' s.' : '', statusHTML(h.produktionsstatus)]);
+      o.ord ? PP.fmtSider(PP.sideforbrug(o.ord, ind().ordPrSide)) + ' s.' : '']);
   }).join('');
   return '<div class="kommune"><div class="kom-hoved"><span class="kom-navn">' + esc(g.kommune) + '</span>' +
     (antal ? '<span class="dummy" aria-hidden="true">' + dummy + '</span>' : '') + '</div>' +
@@ -880,9 +918,9 @@ function renderBank() {
     ' med ukendt udgivelsesdato' + (filtre.length ? ' – filtreret på ' + filtre.join(', ') : '');
   $('#bankListe').innerHTML = hs.length ? hs.map((h) =>
     '<div class="bank-r"><button type="button" class="h-titel" data-bank-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
-    '<div class="h-meta">' + [esc(jListe(h)), esc(h.kommune || 'Uden kommune'),
+    '<div class="h-meta">' + statusHTML(h.produktionsstatus) + [esc(jListe(h)), esc(h.kommune || 'Uden kommune'),
       h.leveringDato ? 'Leveres ' + esc(PP.formatKort(h.leveringDato)) : 'Ingen leveringsdato',
-      fmtOrd(h) ? esc(fmtOrd(h)) : '', statusHTML(h.produktionsstatus)].filter(Boolean).join('<span class="sep">/</span>') + '</div>' +
+      fmtOrd(h) ? esc(fmtOrd(h)) : ''].filter(Boolean).join('<span class="sep">/</span>') + '</div>' +
     '<div class="bank-kanaler">' + kanalHTML('Online', h.online, h.onlineDato, h.onlineTid) + kanalHTML('Print', h.print, h.printDato) + '</div></div>').join('')
     : '<p class="bank-tom">Artikelbanken er tom. Sæt flueben i „Dato ukendt“ under online eller print i historiekortet for at lægge en historie her.</p>';
 }
