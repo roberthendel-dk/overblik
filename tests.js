@@ -76,6 +76,15 @@
       lig(PP.printStatus('2026-12-21', '2026-12-20', '19:45'), 'trykken', 'mandagsavis søndag aften');
       lig(PP.printStatus('2026-12-16', '2026-12-15', '19:45', '20:00'), '', 'anden trykdeadline');
     });
+    t('Udgivet vises som Klar til udgivelse, indtil tidspunktet er passeret', () => {
+      const h = { udgivelsesstatus: 'Udgivet', onlineDato: '2026-12-15', onlineTid: '18:00' };
+      lig(PP.visUdgStatus(h, '2026-12-15', '17:59'), 'Klar til udgivelse');
+      lig(PP.visUdgStatus(h, '2026-12-15', '18:00'), 'Udgivet');
+      lig(PP.visUdgStatus(h, '2026-12-14', '23:00'), 'Klar til udgivelse', 'dagen før');
+      lig(PP.visUdgStatus(h, '2026-12-16', '05:00'), 'Udgivet', 'dagen efter');
+      lig(PP.visUdgStatus({ udgivelsesstatus: 'Udgivet', onlineDato: '2026-12-15', onlineTid: '' }, '2026-12-15', '08:00'), 'Udgivet', 'uden klokkeslæt');
+      lig(PP.visUdgStatus({ udgivelsesstatus: 'Planlagt', onlineDato: '2026-12-15', onlineTid: '06:00' }, '2026-12-15', '20:00'), 'Planlagt', 'ændrer ikke andre statusser');
+    });
     t('Klokkeslæt i dansk tid', () => {
       lig(PP.nuTid(new Date(Date.UTC(2026, 11, 15, 18, 30))), '19:30');
       lig(PP.nuTid(new Date(Date.UTC(2027, 5, 15, 17, 30))), '19:30', 'sommertid');

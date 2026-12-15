@@ -74,6 +74,17 @@
     return '';
   }
 
+  /**
+   * Udgivelsesstatus, som den skal vises: En artikel markeret "Udgivet" er først udgivet,
+   * når dens planlagte tidspunkt er passeret. Indtil da vises den som "Klar til udgivelse".
+   */
+  function visUdgStatus(h, nuDato, tid) {
+    if (!h || h.udgivelsesstatus !== 'Udgivet' || !h.onlineDato) return h ? h.udgivelsesstatus : '';
+    if (h.onlineDato > nuDato) return 'Klar til udgivelse';
+    if (h.onlineDato === nuDato && h.onlineTid && h.onlineTid > tid) return 'Klar til udgivelse';
+    return 'Udgivet';
+  }
+
   /** ISO-ugenummer */
   function ugenummer(s) {
     const d = new Date(tilUTC(s));
@@ -639,7 +650,7 @@
   }
 
   const PP = {
-    TZ, erGyldigDato, plusDage, forskelDage, ugedag, iDag, nuTid, printStatus, ugenummer, lav,
+    TZ, erGyldigDato, plusDage, forskelDage, ugedag, iDag, nuTid, printStatus, visUdgStatus, ugenummer, lav,
     formatLang, formatKort, dagsNavn, dageFra, normaliserDato, normaliserTid,
     UGEDAGE, UGEDAGE_KORT, MAANEDER,
     standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage,

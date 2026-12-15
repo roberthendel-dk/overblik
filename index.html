@@ -606,7 +606,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-15a"></script>
+<script src="kerne.js?v=2026-12-15b"></script>
 <script>
 (function () {
 'use strict';
@@ -770,7 +770,7 @@ function linksHTML(h) {
   if (!h.artikelId) return '';
   const r = PP.artikelLink(ind().links.rediger, h.artikelId);
   const a = PP.artikelLink(ind().links.artikel, h.artikelId);
-  const udgivet = h.udgivelsesstatus === 'Udgivet';
+  const udgivet = udgStatus(h) === 'Udgivet';
   return '<div class="h-links">' +
     '<a class="ikon" href="' + esc(r) + '" target="_blank" rel="noopener noreferrer" title="Rediger i DrPublish" aria-label="Rediger i DrPublish: ' + esc(titel(h)) + '">' + IKON_REDIGER + '</a>' +
     (udgivet
@@ -780,8 +780,8 @@ function linksHTML(h) {
 }
 function raekke(h, tid, meta, onlineTitel) {
   const t = onlineTitel ? (h.rubrik || h.arbejdsrubrik || 'Uden rubrik') : titel(h);
-  const s = onlineTitel ? statusKlasse(h.udgivelsesstatus, UDG_STATUS) : statusKlasse(h.produktionsstatus, STATUS);
-  const pil = onlineTitel ? udgStatusHTML(h.udgivelsesstatus) : statusHTML(h.produktionsstatus);
+  const s = onlineTitel ? statusKlasse(udgStatus(h), UDG_STATUS) : statusKlasse(h.produktionsstatus, STATUS);
+  const pil = onlineTitel ? udgStatusHTML(udgStatus(h)) : statusHTML(h.produktionsstatus);
   return '<div class="h" data-s="' + s + '" data-id="' + esc(h.id) + '">' +
     (tid !== null ? '<div class="h-tid">' + esc(tid) + '</div>' : '') +
     '<button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(t) + '</button>' +
@@ -930,6 +930,8 @@ function presserendeAviser() {
   } catch (e) { /* ingen printdage */ }
   return ud;
 }
+/** Udgivelsesstatus som vist nu: "Udgivet" først når tidspunktet er passeret */
+const udgStatus = (h) => PP.visUdgStatus(h, view.idag, PP.nuTid());
 /** '' | 'trykken' | 'udkommet' for avisen med denne dato lige nu */
 const avisStatus = (d) => PP.printStatus(d, view.idag, PP.nuTid(), ind().trykTid);
 
@@ -1231,7 +1233,7 @@ $('#findForm').addEventListener('submit', (e) => {
       vis.map((h) => {
         const dato = h.printDato ? 'Print ' + PP.formatKort(h.printDato) : h.onlineDato ? 'Online ' + PP.formatKort(h.onlineDato) : h.leveringDato ? 'Leveres ' + PP.formatKort(h.leveringDato) : 'Ingen dato';
         const red = h.artikelId ? PP.artikelLink(ind().links.rediger, h.artikelId) : '';
-        const art = h.artikelId && h.udgivelsesstatus === 'Udgivet' ? PP.artikelLink(ind().links.artikel, h.artikelId) : '';
+        const art = h.artikelId && udgStatus(h) === 'Udgivet' ? PP.artikelLink(ind().links.artikel, h.artikelId) : '';
         return '<div class="find-r">' +
           (VISNING ? '<strong>' + esc(titel(h)) + '</strong>' : '<button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>') +
           '<div class="find-meta">' + esc([jListe(h), h.kommune, dato].filter(Boolean).join(' · ')) + '</div>' +
@@ -2021,7 +2023,9 @@ let sidsteLaas = '';
 setInterval(() => {
   const t = PP.iDag();
   // Skift fra "kan planlægges" til "i trykken" kl. 19.30 uden genindlæsning
-  const laas = PP.dageFra(view.start, 4).map(avisStatus).join(',');
+  // … og fra "Klar til udgivelse" til "Udgivet", når tidspunktet passeres
+  const laas = PP.dageFra(view.start, 4).map(avisStatus).join(',') + '|' +
+    aktive().filter((h) => h.online && h.udgivelsesstatus === 'Udgivet').map(udgStatus).join(',');
   if (laas !== sidsteLaas) { sidsteLaas = laas; if (t === view.idag) render(); }
   if (t !== view.idag) {
     const fulgte = view.start === view.idag;

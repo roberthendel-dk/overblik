@@ -54,6 +54,10 @@ Knappen **Generér overblik** samler en dags historier til en mail: endelig rubr
 - **Kopiér overblik** kopierer med formatering og klikbare links, så det kan sættes direkte ind i en mail. Programmer uden formatering får ren tekst.
 - **Åbn i mail** åbner en ny mail med emne og tekst. Skriv jourhavendes adresse i feltet *Til*. Den huskes i browseren. Meget lange overblik forkortes i mailen, så brug **Kopiér overblik** til dem.
 
+## Online-status og tidspunkt
+
+En onlinehistorie markeret *Udgivet* vises som gul **Klar til udgivelse**, indtil det planlagte tidspunkt er passeret. Derefter bliver den grøn **Udgivet** af sig selv, også uden genindlæsning. Linket til sn.dk bliver først aktivt fra udgivelsestidspunktet. Har historien ikke et klokkeslæt, regnes den som udgivet fra udgivelsesdagens start.
+
 ## Tid & Sted
 
 Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den står i dagens hoved lige under „Mangler x sider“ som en række små knapper med kommunenavn og status.
