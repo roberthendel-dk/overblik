@@ -275,8 +275,11 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .forslag { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 .forslag .chip { min-height: 26px; padding: 1px 9px; font-size: 12px; }
 .ukendt { grid-column: 1 / -1; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; font-size: 13.5px; min-height: 32px; }
-#knapBank .antal { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--papir); border: 1px solid var(--linje); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
-#knapBank .antal:empty { display: none; }
+#knapBank .antal, #knapIdeer .antal { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--papir); border: 1px solid var(--linje); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+#knapBank .antal:empty, #knapIdeer .antal:empty { display: none; }
+.ide-top { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ide-note { grid-column: 1; font-size: 12.5px; color: var(--grafit); font-style: italic; overflow-wrap: anywhere; }
+.visning #knapNyIde { display: none !important; }
 .ov-valg { display: flex; gap: 12px 18px; align-items: flex-start; flex-wrap: wrap; }
 .ov-valg .ov-flueben { min-height: 20px; font-size: 12.5px; color: var(--grafit); }
 .ov-valg .felt > span { line-height: 20px; }
@@ -298,7 +301,7 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .visning #journalistForslag, .visning .dlg-fod [data-luk]:not(.luk) { display: none !important; }
 /* Visning: artikler kan ikke klikkes */
 .visning .h, .visning .h-titel, .visning .ts-knap, .visning .dagbank .h-titel, .visning [data-bank-aabn] { cursor: default; }
-.visning .h-titel, .visning .ts-knap, .visning [data-bank-aabn] { pointer-events: none; }
+.visning .h-titel, .visning .ts-knap, .visning [data-bank-aabn], .visning [data-ide-aabn] { pointer-events: none; }
 .visning .h:hover { outline: none; background: transparent; }
 .visning #ovAdvarsler { display: none !important; }
 .find-r { padding: 7px 0; border-top: 1px solid var(--linje-svag); }
@@ -433,6 +436,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
     <span class="sync" id="sync" data-tilstand="lokal" role="status" aria-live="polite">Gemt i browseren</span>
     <button class="knap" id="knapOverblik" type="button">Generér overblik</button>
     <button class="knap" id="knapBank" type="button">Artikelbank <span class="antal" id="bankAntal"></span></button>
+    <button class="knap" id="knapIdeer" type="button">Idéer <span class="antal" id="ideAntal"></span></button>
     <button class="knap" id="knapIndstillinger" type="button">Indstillinger</button>
     <button class="knap primaer" id="knapNy" type="button">Ny historie</button>
   </div>
@@ -587,6 +591,21 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
   </div>
 </dialog>
 
+<!-- Idéer -->
+<dialog id="ideer" aria-labelledby="ideTitel">
+  <div class="dlg">
+    <div class="dlg-hoved">
+      <div><h2 id="ideTitel">Idéer</h2><div class="bank-under" id="ideUnder"></div></div>
+      <button class="knap luk" type="button" data-luk>Luk</button>
+    </div>
+    <div class="dlg-krop">
+      <div class="ide-top"><span class="bank-under">Artikler med status Idé. Skift status for at gøre en idé til en artikel.</span>
+        <button class="knap primaer" type="button" id="knapNyIde">Ny idé</button></div>
+      <div id="ideListe"></div>
+    </div>
+  </div>
+</dialog>
+
 <!-- Artikelbank -->
 <dialog id="bank" aria-labelledby="bankTitel">
   <div class="dlg">
@@ -615,7 +634,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-15d"></script>
+<script src="kerne.js?v=2026-12-15e"></script>
 <script>
 (function () {
 'use strict';
@@ -842,6 +861,9 @@ function render() {
   const iBank = aktive().filter((h) => PP.erIArtikelbank(h) && passerFilter(h)).length;
   $('#bankAntal').textContent = iBank ? String(iBank) : '';
   if ($('#bank').open) renderBank();
+  const iIdeer = aktive().filter((h) => PP.erIde(h) && passerFilter(h)).length;
+  $('#ideAntal').textContent = iIdeer ? String(iIdeer) : '';
+  if ($('#ideer').open) renderIdeer();
 
   $('#gitter').innerHTML = dage.map((d, i) => renderDag(d, i, hs, journalistFilter)).join('');
 
@@ -1172,6 +1194,37 @@ $('#ovAdvarsler').addEventListener('click', (e) => {
   aabnKort(b.dataset.ovAabn);
 });
 
+/* ============ Idéer ============ */
+let fraIdeer = false;
+function renderIdeer() {
+  const hs = aktive().filter((h) => PP.erIde(h) && passerFilter(h))
+    .sort((a, b) => (b.opdateret || '').localeCompare(a.opdateret || ''));
+  const filtre = view.kommuner.concat(view.journalister);
+  $('#ideUnder').textContent = hs.length + (hs.length === 1 ? ' idé' : ' idéer') + (filtre.length ? ' – filtreret på ' + filtre.join(', ') : '');
+  $('#ideListe').innerHTML = hs.length ? hs.map((h) =>
+    '<div class="bank-r"><button type="button" class="h-titel" data-ide-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
+    '<div class="h-meta">' + [esc(jListe(h)), esc(h.kommune || 'Uden kommune'),
+      h.leveringDato ? 'Leveres ' + esc(PP.formatKort(h.leveringDato)) : '', fmtOrd(h) ? esc(fmtOrd(h)) : '']
+      .filter(Boolean).join('<span class="sep">/</span>') + '</div>' +
+    (h.noter ? '<div class="ide-note">' + esc(h.noter.length > 160 ? h.noter.slice(0, 160) + '…' : h.noter) + '</div>' : '') +
+    '</div>').join('')
+    : '<p class="bank-tom">Ingen idéer endnu.' + (VISNING ? '' : ' Klik på „Ny idé“ for at skrive den første.') + '</p>';
+}
+$('#knapIdeer').addEventListener('click', () => { renderIdeer(); $('#ideer').showModal(); });
+$('#knapNyIde').addEventListener('click', () => {
+  fraIdeer = true;
+  $('#ideer').close();
+  aabnKort(null, { produktionsstatus: 'Idé', leveringDato: '' });
+  $('#kortTitel').textContent = 'Ny idé';
+});
+$('#ideListe').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ide-aabn]');
+  if (!b || VISNING) return;
+  fraIdeer = true;
+  $('#ideer').close();
+  aabnKort(b.dataset.ideAabn);
+});
+
 /* ============ Artikelbank ============ */
 let fraBank = false;
 function kanalHTML(navn, til, dato, tid) {
@@ -1203,7 +1256,8 @@ $('#bankListe').addEventListener('click', (e) => {
 });
 $('#kort').addEventListener('close', () => {
   if (fraOverblik) { fraOverblik = false; renderOverblik(); $('#overblik').showModal(); return; }
-  if (fraBank) { fraBank = false; renderBank(); $('#bank').showModal(); }
+  if (fraBank) { fraBank = false; renderBank(); $('#bank').showModal(); return; }
+  if (fraIdeer) { fraIdeer = false; renderIdeer(); $('#ideer').showModal(); }
 });
 
 document.addEventListener('keydown', (e) => {
@@ -1511,7 +1565,7 @@ form.addEventListener('submit', (e) => {
   if (nye.length) { ind().journalister = ind().journalister.concat(nye).sort((a, b) => a.localeCompare(b, 'da')); ind().opdateret = nu(); }
   gemHistorie(h);
   kortDlg.close();
-  visToast(kortFast ? PP.TS_NAVN + ' i ' + h.kommune + ' er gemt' : gammel ? 'Historien er gemt' : 'Historien er oprettet');
+  visToast(kortFast ? PP.TS_NAVN + ' i ' + h.kommune + ' er gemt' : h.produktionsstatus === 'Idé' ? 'Idéen er gemt' : gammel ? 'Historien er gemt' : 'Historien er oprettet');
 });
 // Klarmeld Tid & Sted: sæt status Færdig (eller tilbage til Planlagt) og gem med det samme
 $('#knapKlar').addEventListener('click', () => {

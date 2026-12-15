@@ -77,6 +77,10 @@ Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den står i dag
 - Funktionen kan slås fra, og det forventede ordtal kan ændres, under **Indstillinger › Sidemål**.
 - I Excel står gemte ændringer som rækker med `Type = tidogsted`.
 
+## Idéer
+
+Knappen **Idéer** ved siden af Artikelbank viser alle artikler med status *Idé*, med antal på knappen. **Ny idé** opretter en idé, der kun skal have arbejdsrubrik og kommune. Journalist, noter og datoer er frivillige. Idéer ligger ikke i artikelbanken. Skift status, f.eks. til *Planlagt*, for at gøre en idé til en artikel. Så flytter den over i artikelbanken eller ind i overblikket, hvis den har datoer. En idé med leveringsdato står også under Leverancer på dagen.
+
 ## Artikelbank (ukendt udgivelsesdato)
 
 Artikelbanken rummer alle historier, der ikke er planlagt til en bestemt udgivelsesdag, også selv om de har en leveringsdato. Det gælder historier, der hverken skal online eller i papiravisen endnu, og historier, der skal udgives, men har ukendt dato. Under print står der på hver dag en kort liste over de historier i artikelbanken, der leveres den dag. På dage uden papiravis står listen under „Ingen papiravis“.

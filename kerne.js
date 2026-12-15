@@ -530,8 +530,13 @@
   }
 
   /** Skal udgives online eller i papiravisen, men datoen er ukendt (artikelbank) */
+  /** En idé: status Idé. Idéer ligger i deres egen liste, ikke i artikelbanken. */
+  function erIde(h) {
+    return !!h && !h.slettet && !h.fast && h.produktionsstatus === 'Idé';
+  }
+
   function erIArtikelbank(h) {
-    if (!h || h.slettet || h.fast) return false;
+    if (!h || h.slettet || h.fast || h.produktionsstatus === 'Idé') return false;
     if (!h.online && !h.print) return true; // slet ikke planlagt til udgivelse
     return (!!h.online && !h.onlineDato) || (!!h.print && !h.printDato);
   }
@@ -676,7 +681,7 @@
     sideforbrug, fmtSider,
     STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink, kodVisning, afkodVisning,
     KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS, PRIORITETER,
-    nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank, byline, lavOverblik,
+    nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank, erIde, byline, lavOverblik,
     TS_NAVN, tsId, tidOgStedForDag,
     KOLONNER, tilArk, fraArk
   };

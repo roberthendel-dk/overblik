@@ -176,6 +176,15 @@
       lig(PP.erIArtikelbank({ fast: 'tidogsted', print: true, printDato: '' }), false, 'Tid & Sted');
       lig(PP.erIArtikelbank({ print: true, printDato: '', slettet: true }), false, 'slettet');
     });
+    t('Idéer ligger for sig selv, ikke i artikelbanken', () => {
+      const ide = { produktionsstatus: 'Idé', online: false, print: false };
+      lig(PP.erIde(ide), true);
+      lig(PP.erIArtikelbank(ide), false);
+      const planlagt = Object.assign({}, ide, { produktionsstatus: 'Planlagt' });
+      lig([PP.erIde(planlagt), PP.erIArtikelbank(planlagt)], [false, true], 'idé bliver til artikel');
+      lig(PP.erIde({ produktionsstatus: 'Idé', slettet: true }), false, 'slettet');
+      lig(PP.erIde({ produktionsstatus: 'Idé', fast: 'tidogsted' }), false, 'Tid & Sted');
+    });
     t('Ukendt udgivelse overlever Excel', () => {
       const h = PP.nyHistorie({ id: 'b1', arbejdsrubrik: 'Bank', online: true, print: true, opdateret: '2026-12-13T10:00:00Z' });
       const ud = PP.fraArk(PP.tilArk({ historier: [h], indstillinger: PP.standardIndstillinger() }));
