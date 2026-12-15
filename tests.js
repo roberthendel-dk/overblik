@@ -216,6 +216,19 @@
       if (o.tekst.indexOf('Forkert dag') >= 0) throw new Error('online fra forkert dag er med');
       if (o.tekst.indexOf('ONLINE MANDAG') > o.tekst.indexOf('PAPIRAVISEN TIRSDAG')) throw new Error('ikke kronologisk');
     });
+    t('Overblik i dag: online deles op i udgivet og på vej', () => {
+      const hs = [
+        PP.nyHistorie({ id: 'a', rubrik: 'Ude allerede', online: true, onlineDato: '2026-12-15', onlineTid: '07:00', udgivelsesstatus: 'Udgivet' }),
+        PP.nyHistorie({ id: 'b', rubrik: 'Lagt på tid', online: true, onlineDato: '2026-12-15', onlineTid: '18:00', udgivelsesstatus: 'Udgivet' }),
+        PP.nyHistorie({ id: 'c', rubrik: 'Ikke klar', online: true, onlineDato: '2026-12-15', onlineTid: '20:00', udgivelsesstatus: 'Planlagt' })
+      ];
+      const o = PP.lavOverblik(hs, { onlineDato: '2026-12-15', online: true, print: false, nuDato: '2026-12-15', nuTid: '12:00' });
+      const i = (s) => o.tekst.indexOf(s);
+      if (!(i('Udgivet (1)') < i('Ude allerede') && i('Ude allerede') < i('På vej (2)') && i('På vej (2)') < i('Lagt på tid'))) throw new Error(o.tekst);
+      if (i('Lagt på tid (Klar til udgivelse)') < 0 || i('Ikke klar (Planlagt)') < 0) throw new Error('status mangler');
+      const andenDag = PP.lavOverblik(hs, { onlineDato: '2026-12-15', online: true, print: false, nuDato: '2026-12-14', nuTid: '12:00' });
+      if (andenDag.tekst.indexOf('På vej') >= 0) throw new Error('kun i dag skal deles op');
+    });
     t('Overblik på søndag: ingen papiravis', () => {
       const o = PP.lavOverblik([], { dato: '2026-12-13', print: true, online: true, kommuner: [] });
       if (o.tekst.indexOf('Ingen papiravis') < 0) throw new Error('mangler besked');

@@ -606,7 +606,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-15b"></script>
+<script src="kerne.js?v=2026-12-15c"></script>
 <script>
 (function () {
 'use strict';
@@ -1109,7 +1109,7 @@ function renderOverblik() {
   if (mangler) { ovSidst = null; $('#ovPreview').innerHTML = '<p class="tom">' + mangler + '</p>'; $('#ovAntal').textContent = ''; $('#ovAdvarsler').hidden = true; return; }
   const hs = aktive().filter(passerFilter).concat(print && PP.erGyldigDato(printDato) ? tsForDag(printDato).filter(passerFilter) : []);
   const o = PP.lavOverblik(hs, {
-    printDato, onlineDato, print, online,
+    printDato, onlineDato, print, online, nuDato: view.idag, nuTid: PP.nuTid(),
     kommuner: view.kommuner.length ? view.kommuner : ind().kommuner, links: ind().links, kalender: kal()
   });
   ovSidst = o;

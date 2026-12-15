@@ -425,7 +425,8 @@
 
   /**
    * Overblik over én dag til en mail: byline, endelig rubrik og link til DrPublish.
-   * opt = { printDato, onlineDato (eller fælles dato), print, online, kommuner (rækkefølge), links, kalender }
+   * opt = { printDato, onlineDato (eller fælles dato), print, online, kommuner (rækkefølge), links, kalender,
+   *         nuDato, nuTid (i dag og klokken nu: online i dag deles op i udgivet og på vej) }
    * Returnerer { tekst, html, antal, advarsler: [{ titel, mangler: [...] }] }
    */
   function lavOverblik(historier, opt) {
@@ -436,7 +437,7 @@
     const html = [];
     let antal = 0;
 
-    function punkt(h, tid) {
+    function punkt(h, tid, status) {
       antal++;
       const mangler = [];
       if (!h.rubrik) mangler.push('endelig rubrik');
@@ -447,12 +448,13 @@
       const by = byline(h.journalister);
       const url = h.artikelId ? artikelLink(links.rediger, h.artikelId) : '';
       const foran = tid ? tid.replace(':', '.') + '  ' : '';
-      linjer.push(foran + rubrik + (h.rubrik ? '' : ' [arbejdsrubrik]'));
+      linjer.push(foran + rubrik + (h.rubrik ? '' : ' [arbejdsrubrik]') + (status ? ' (' + status + ')' : ''));
       if (by) linjer.push(by);
       linjer.push(url || 'Intet link til DrPublish endnu');
       linjer.push('');
       html.push('<p style="margin:0 0 12px">' + (tid ? escHtml(tid.replace(':', '.')) + ' &nbsp;' : '') +
         '<strong>' + escHtml(rubrik) + '</strong>' + (h.rubrik ? '' : ' <em>[arbejdsrubrik]</em>') +
+        (status ? ' <span style="color:#8a5300">(' + escHtml(status) + ')</span>' : '') +
         (by ? '<br>' + escHtml(by) : '') + '<br>' +
         (url ? '<a href="' + escHtml(url) + '">' + escHtml(url) + '</a>' : '<em>Intet link til DrPublish endnu</em>') + '</p>');
     }
@@ -499,7 +501,19 @@
       html.push('<h3 style="font-size:16px;margin:16px 0 8px">' + escHtml(h3) + '</h3>');
       const onl = hs.filter((h) => h.online && h.onlineDato === oDato)
         .sort((a, b) => (a.onlineTid || '99').localeCompare(b.onlineTid || '99'));
-      if (!onl.length) { linjer.push('Intet planlagt online.', ''); html.push('<p><em>Intet planlagt online.</em></p>'); }
+      if (!onl.length) { linjer.push('Intet planlagt online.', ''); html.push('<p><em>Intet planlagt online.</em></p>'); return; }
+      // I dag: del op i det, der er udgivet, og det, der er på vej
+      if (opt.nuDato && oDato === opt.nuDato) {
+        const udgivet = onl.filter((h) => visUdgStatus(h, opt.nuDato, opt.nuTid || '00:00') === 'Udgivet');
+        const paaVej = onl.filter((h) => !udgivet.includes(h));
+        [['Udgivet', udgivet, false], ['På vej', paaVej, true]].forEach(([navn, liste, medStatus]) => {
+          linjer.push(navn + ' (' + liste.length + ')', '');
+          html.push('<p style="margin:12px 0 6px;font-size:13px"><strong>' + escHtml(navn) + '</strong> (' + liste.length + ')</p>');
+          if (!liste.length) { linjer.push(navn === 'Udgivet' ? 'Intet udgivet endnu.' : 'Intet på vej.', ''); html.push('<p style="margin:0 0 12px"><em>' + (navn === 'Udgivet' ? 'Intet udgivet endnu.' : 'Intet på vej.') + '</em></p>'); }
+          liste.forEach((h) => punkt(h, h.onlineTid || '', medStatus ? visUdgStatus(h, opt.nuDato, opt.nuTid || '00:00') : ''));
+        });
+        return;
+      }
       onl.forEach((h) => punkt(h, h.onlineTid || ''));
     }
     // Kronologisk: den tidligste dato først; samme dato giver papiravisen først
