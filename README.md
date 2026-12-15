@@ -38,6 +38,8 @@ Under **Indstillinger → Udgivelsesdage**:
 - Tilføj ekstra udgivelsesdatoer, f.eks. en søndag med særudgave. De går forud for alt andet.
 - **Foreslå danske helligdage** beregner årets helligdage (også de påskeafhængige). Du vælger selv, hvilke der tilføjes. Grundlovsdag, juleaften og nytårsaften er med som forslag, men ikke valgt på forhånd.
 
+**Trykdeadline:** Avisen med en given dato går i trykken dagen før kl. 19.30. Tidspunktet kan ændres under **Indstillinger › Udgivelsesdage**. Derefter bliver printsektionen for den avis skraveret og mærket *I trykken*, og fra udgivelsesdagen *Udkommet*. Skraverede aviser viser ikke manglende sider i rødt og kan ikke vælges som ny printdato i historiekortet. Skiftet sker af sig selv uden genindlæsning.
+
 Ændringer slår straks igennem. Hvis en dag mister sin papiravis, mens der allerede er planlagt historier til print, bliver de ikke flyttet. De vises i en rød boks på dagen med knappen **Flyt til [næste papiravis]**.
 
 **Næste papiravis** øverst er første udgivelsesdag efter i dag. Når du sætter flueben i „Skal i papiravisen“ i historiekortet, foreslås første papiravis efter leveringsdatoen. Datovælgeren viser kun dage med papiravis.

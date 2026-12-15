@@ -56,6 +56,24 @@
     return f.format(nu || new Date());
   }
 
+  /** Klokkeslæt i dansk tid som 'HH:MM'. nu kan angives til test. */
+  function nuTid(nu) {
+    const f = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return f.format(nu || new Date());
+  }
+
+  /**
+   * Avisens status ud fra dato og klokkeslæt. Avisen med datoen D går i trykken
+   * dagen før kl. trykTid (standard 19:30).
+   * '' = kan stadig planlægges, 'trykken' = i trykken, 'udkommet' = udkommet.
+   */
+  function printStatus(dato, nuDato, tid, trykTid) {
+    if (nuDato >= dato) return 'udkommet';
+    const foer = plusDage(dato, -1);
+    if (nuDato > foer || (nuDato === foer && tid >= (trykTid || '19:30'))) return 'trykken';
+    return '';
+  }
+
   /** ISO-ugenummer */
   function ugenummer(s) {
     const d = new Date(tilUTC(s));
@@ -344,6 +362,7 @@
       kommuner: KOMMUNER.slice(),
       journalister: [],
       links: Object.assign({}, STANDARD_LINKS),
+      trykTid: '19:30', // avisen går i trykken dagen før kl. trykTid
       tidOgSted: { aktiv: true, ord: 100, ids: {} }, // ids: artikel-id pr. kommune
       opdateret: ''
     };
@@ -620,7 +639,7 @@
   }
 
   const PP = {
-    TZ, erGyldigDato, plusDage, forskelDage, ugedag, iDag, ugenummer, lav,
+    TZ, erGyldigDato, plusDage, forskelDage, ugedag, iDag, nuTid, printStatus, ugenummer, lav,
     formatLang, formatKort, dagsNavn, dageFra, normaliserDato, normaliserTid,
     UGEDAGE, UGEDAGE_KORT, MAANEDER,
     standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage,

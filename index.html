@@ -322,6 +322,14 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .knap.klar { background: #2a7a43; color: #fff; border-color: #2a7a43; }
 .knap.klar:hover { background: #22663a; }
 .knap.klar.er-klar { background: var(--flade); color: #1f6a36; border-color: #b4dbbe; }
+/* Avis i trykken eller udkommet: skraveret printoverblik */
+.sektion.sek-print.laast {
+  background: repeating-linear-gradient(135deg, #fbfbf9 0 7px, #e9e9e4 7px 8.5px);
+  box-shadow: 0 1px 2px rgba(26,28,30,.04);
+}
+.sek-print.laast .sek-titel { color: var(--grafit); }
+.sek-print.laast .h:not([data-s="faerdig"]), .sek-print.laast .kom-hoved, .sek-print.laast .kom-tal { opacity: .8; }
+.maerke.laast { background: var(--blaek); color: #fff; border-color: var(--blaek); }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -593,7 +601,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-14g"></script>
+<script src="kerne.js?v=2026-12-15a"></script>
 <script>
 (function () {
 'use strict';
@@ -633,6 +641,7 @@ function normaliserData(d) {
   ind.kalender = Object.assign(PP.standardKalender(), ind.kalender || {});
   ind.links = Object.assign({}, PP.STANDARD_LINKS, ind.links || {});
   ind.kommuner = (ind.kommuner && ind.kommuner.length) ? ind.kommuner : PP.KOMMUNER.slice();
+  ind.trykTid = /^\d{2}:\d{2}$/.test(ind.trykTid || '') ? ind.trykTid : '19:30';
   ind.tidOgSted = Object.assign({ aktiv: true, ord: 100, ids: {} }, ind.tidOgSted || {});
   ind.kommuner.forEach((k) => { if (!ind.sidemaal[k]) ind.sidemaal[k] = [0, 3, 3, 3, 3, 3, 4]; });
   return { historier: (d.historier || []).map((h) => PP.nyHistorie(h)), indstillinger: ind };
@@ -850,8 +859,10 @@ function renderDag(d, i, hs, journalistFilter) {
     const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
     const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
     const haster = presserendeAviser().includes(d);
+    const status = avisStatus(d);
+    if (status) maerker += '<span class="maerke laast">' + (status === 'trykken' ? 'I trykken' : 'Udkommet') + '</span>';
     if (erEkstra) maerker += '<span class="maerke ekstra">' + esc(note || 'Ekstra udgivelse') + '</span>';
-    if (mangler > 0.05) maerker += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
+    if (mangler > 0.05 && !status) maerker += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
     maerker += '<span class="maerke">' + antalPrint + ' til print</span>';
     const medStof = grupper.filter((g) => g.historier.length);
     const udenStof = grupper.filter((g) => !g.historier.length);
@@ -861,9 +872,11 @@ function renderDag(d, i, hs, journalistFilter) {
       tommeHTML = '<div class="kom-tomme"><span><span class="kom-tomme-lbl">Intet stof:</span> ' + esc(udenStof.map((g) => g.kommune).join(', ')) + '</span>' +
         (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
     }
-    printHTML = sektion('print', 'Print', antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
+    printHTML = sektion('print', 'Print' + (status === 'trykken' ? ' – i trykken' : status === 'udkommet' ? ' – udkommet' : ''),
+      antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
       medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + dagBank(d, hs, false) +
       (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
+    if (status) printHTML = printHTML.replace('class="sektion sek-print"', 'class="sektion sek-print laast"');
   } else {
     maerker += '<span class="maerke">Ingen papiravis' + (note ? ' – ' + esc(note) : '') + '</span>';
     printHTML = '<div class="ingen-print"><span>Ingen papiravis' + (note ? '<br><small>' + esc(note) + '</small>' : '') + '</span></div>' + dagBank(d, hs, true);
@@ -899,9 +912,19 @@ function renderDag(d, i, hs, journalistFilter) {
 
 /** De to næste papiraviser efter i dag – kun her vises manglende stof i rødt */
 function presserendeAviser() {
-  try { const a = PP.naestePrintdag(view.idag, kal()); return [a, PP.naestePrintdag(a, kal())]; }
-  catch (e) { return []; }
+  // De to næste aviser, der endnu ikke er gået i trykken
+  const ud = [];
+  try {
+    let d = view.idag;
+    for (let i = 0; i < 10 && ud.length < 2; i++) {
+      d = PP.naestePrintdag(d, kal());
+      if (!avisStatus(d)) ud.push(d);
+    }
+  } catch (e) { /* ingen printdage */ }
+  return ud;
 }
+/** '' | 'trykken' | 'udkommet' for avisen med denne dato lige nu */
+const avisStatus = (d) => PP.printStatus(d, view.idag, PP.nuTid(), ind().trykTid);
 
 /** Tid & Sted: én lille knap pr. kommune med status */
 function tsLinje(ts) {
@@ -1232,11 +1255,12 @@ function fyldSelect(sel, valg, vaerdi) {
 
 function fyldPrintDatoer(aktuel) {
   // Fra leveringsdatoen (eller i dag) og 60 papiraviser frem
-  const dage = PP.kommendePrintdage(form.leveringDato.value || view.idag, 60, kal());
+  const dage = PP.kommendePrintdage(form.leveringDato.value || view.idag, 60, kal()).filter((d) => !avisStatus(d));
   const valg = [['', 'Vælg papiravis']];
   if (aktuel && !dage.includes(aktuel)) {
     const ok = PP.erPrintdag(aktuel, kal());
-    valg.push([aktuel, PP.formatLang(aktuel, true) + (ok ? '' : ' – ingen papiravis'), false]);
+    const st = avisStatus(aktuel);
+    valg.push([aktuel, PP.formatLang(aktuel, true) + (!ok ? ' – ingen papiravis' : st === 'trykken' ? ' – i trykken' : st === 'udkommet' ? ' – udkommet' : ''), false]);
   }
   dage.forEach((d) => valg.push([d, PP.formatLang(d, PP.forskelDage(view.idag, d) > 300) + (d === view.idag ? ' (i dag)' : '')]));
   fyldSelect(form.printDato, valg, aktuel || '');
@@ -1374,7 +1398,8 @@ form.addEventListener('change', (e) => {
   if (e.target.name === 'onlineUkendt' && !form.onlineUkendt.checked && !form.onlineDato.value) form.onlineDato.value = form.leveringDato.value || view.idag;
   if (e.target.name === 'print' && form.print.checked && !form.printDato.value && !form.printUkendt.checked) {
     try {
-      const forslag = PP.naestePrintdag(form.leveringDato.value || view.idag, kal());
+      let forslag = PP.naestePrintdag(form.leveringDato.value || view.idag, kal());
+      while (avisStatus(forslag)) forslag = PP.naestePrintdag(forslag, kal());
       fyldPrintDatoer(forslag);
     } catch (err) { visToast(err.message); }
   }
@@ -1520,6 +1545,8 @@ function renderIndstillinger() {
     p.innerHTML =
       '<h3>Normale udgivelsesdage</h3><p>Papiravisen udkommer på de markerede ugedage. Andre dage er rene onlinedage.</p>' +
       '<div class="ugedage">' + ugeOrden.map((i) => '<label><input type="checkbox" data-ugedag="' + i + '"' + (k.ugedage[i] ? ' checked' : '') + '> ' + PP.UGEDAGE[i].charAt(0).toUpperCase() + PP.UGEDAGE[i].slice(1) + '</label>').join('') + '</div>' +
+      '<h3>Trykdeadline</h3><p>Avisen går i trykken dagen før udgivelsen på dette klokkeslæt. Derefter bliver printoverblikket for den avis skraveret.</p>' +
+      '<label class="felt" style="max-width:200px"><span>Avisen går i trykken kl.</span><input type="time" id="trykTid" value="' + esc(ind().trykTid) + '"></label>' +
       '<h3>Datoer uden papiravis</h3><p>F.eks. helligdage. De behandles som søndage: ingen printplan og ingen advarsler.</p>' +
       '<div class="liste">' + liste(k.udenPapiravis || [], 'uden') + '</div>' +
       '<form class="tilfoej" data-tilfoej="uden"><input type="date" name="dato" required aria-label="Dato"><input name="note" placeholder="Note, f.eks. 2. juledag" aria-label="Note"><button class="knap" type="submit">Tilføj dato</button></form>' +
@@ -1588,6 +1615,8 @@ $('#indPanel').addEventListener('change', (e) => {
   } else if (t.dataset.maal !== undefined) {
     const km = t.dataset.maal, i = Number(t.dataset.dag);
     opdaterIndstillinger((s) => { s.sidemaal[km] = (s.sidemaal[km] || [0, 0, 0, 0, 0, 0, 0]).slice(); s.sidemaal[km][i] = Math.max(0, Number(t.value) || 0); });
+  } else if (t.id === 'trykTid') {
+    if (/^\d{2}:\d{2}$/.test(t.value)) opdaterIndstillinger((s) => { s.trykTid = t.value; });
   } else if (t.id === 'tsAktiv') {
     opdaterIndstillinger((s) => { s.tidOgSted.aktiv = t.checked; });
   } else if (t.id === 'tsOrd') {
@@ -1981,8 +2010,12 @@ if (VISNING) {
 })();
 
 // Følg dags dato hen over midnat, og hent andres ændringer
+let sidsteLaas = '';
 setInterval(() => {
   const t = PP.iDag();
+  // Skift fra "kan planlægges" til "i trykken" kl. 19.30 uden genindlæsning
+  const laas = PP.dageFra(view.start, 4).map(avisStatus).join(',');
+  if (laas !== sidsteLaas) { sidsteLaas = laas; if (t === view.idag) render(); }
   if (t !== view.idag) {
     const fulgte = view.start === view.idag;
     view.idag = t;

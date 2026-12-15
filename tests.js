@@ -65,6 +65,22 @@
       lig(PP.ugenummer('2027-01-04'), 1);
     });
 
+    // --- Avisen i trykken ---
+    t('Avisen går i trykken dagen før kl. 19.30', () => {
+      lig(PP.printStatus('2026-12-16', '2026-12-15', '19:29'), '');
+      lig(PP.printStatus('2026-12-16', '2026-12-15', '19:30'), 'trykken');
+      lig(PP.printStatus('2026-12-16', '2026-12-15', '23:59'), 'trykken');
+      lig(PP.printStatus('2026-12-16', '2026-12-16', '06:00'), 'udkommet');
+      lig(PP.printStatus('2026-12-16', '2026-12-20', '12:00'), 'udkommet');
+      lig(PP.printStatus('2026-12-16', '2026-12-14', '22:00'), '');
+      lig(PP.printStatus('2026-12-21', '2026-12-20', '19:45'), 'trykken', 'mandagsavis søndag aften');
+      lig(PP.printStatus('2026-12-16', '2026-12-15', '19:45', '20:00'), '', 'anden trykdeadline');
+    });
+    t('Klokkeslæt i dansk tid', () => {
+      lig(PP.nuTid(new Date(Date.UTC(2026, 11, 15, 18, 30))), '19:30');
+      lig(PP.nuTid(new Date(Date.UTC(2027, 5, 15, 17, 30))), '19:30', 'sommertid');
+    });
+
     // --- Udgivelseskalender ---
     t('Standard: mandag–lørdag er printdage, søndag ikke', () => {
       lig(PP.dageFra('2026-12-13', 7).map((d) => PP.erPrintdag(d, kal())), [false, true, true, true, true, true, true]);
