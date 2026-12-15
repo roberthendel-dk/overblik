@@ -116,6 +116,7 @@ a { color: var(--blaa); }
 .sek-knap .pil { width: 10px; color: var(--grafit); transition: transform .15s; display: inline-block; }
 .sek-knap[aria-expanded="false"] .pil { transform: rotate(-90deg); }
 .sek-titel { font: 700 15px/1.2 var(--serif); }
+.sek-dato { font: 400 13px/1.2 var(--sans); color: var(--grafit); }
 /* Leverancer og Online som hver sin boks med farvet stribe, så de ikke flyder sammen */
 .sektion.sek-leverancer, .sektion.sek-online {
   margin: 12px 12px 0; background: var(--flade); border: 1px solid var(--linje); border-radius: 2px;
@@ -915,7 +916,7 @@ function renderDag(d, i, hs, journalistFilter) {
       tommeHTML = '<div class="kom-tomme"><span><span class="kom-tomme-lbl">Intet stof:</span> ' + esc(udenStof.map((g) => g.kommune).join(', ')) + '</span>' +
         (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
     }
-    printHTML = sektion('print', 'Print' + (status === 'trykken' ? ' – i trykken' : status === 'udkommet' ? ' – udkommet' : ''),
+    printHTML = sektion('print', 'Print' + dagMaerke(d) + (status === 'trykken' ? ' – i trykken' : status === 'udkommet' ? ' – udkommet' : ''),
       antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
       medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + dagBank(d, hs, false) +
       (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
@@ -948,10 +949,10 @@ function renderDag(d, i, hs, journalistFilter) {
     '<div class="dag-hoved"><h2 class="dag-navn">' + esc(PP.dagsNavn(d, view.idag)) + '</h2>' +
     '<div class="dag-dato">' + esc(PP.formatLang(d)) + ', uge ' + PP.ugenummer(d) + '</div>' +
     '<div class="dag-maerker">' + maerker + '</div>' + tsHTML + '</div>' +
-    skraver(sektion('leverancer', 'Leverancer', lev.length + (lev.length === 1 ? ' forventet' : ' forventede') +
+    skraver(sektion('leverancer', 'Leverancer' + dagMaerke(d), lev.length + (lev.length === 1 ? ' forventet' : ' forventede') +
       (lev.length ? ' · <span class="' + (lev.every((h) => ERLEVERET.includes(h.produktionsstatus)) ? 'alt-leveret' : '') + '">' +
         lev.filter((h) => ERLEVERET.includes(h.produktionsstatus)).length + ' leveret</span>' : ''), levHTML), 'leverancer') +
-    skraver(sektion('online', 'Online', onl.length + (onl.length === 1 ? ' historie' : ' historier'), onlHTML), 'online') +
+    skraver(sektion('online', 'Online' + dagMaerke(d), onl.length + (onl.length === 1 ? ' historie' : ' historier'), onlHTML), 'online') +
     printHTML + '</section>';
 }
 
@@ -995,6 +996,9 @@ function dagBank(d, hs, ingenAvis) {
     liste.map((h) => '<div class="dagbank-r"><button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
       '<span class="dagbank-meta">' + [h.kommune, fmtOrd(h)].filter(Boolean).map(esc).join(' · ') + '</span></div>').join('') + '</div>';
 }
+
+/** Ugedag og dato ved sektionens navn, så man kan se dagen, også langt nede */
+const dagMaerke = (d) => '<span class="sek-dato"> · ' + esc(PP.formatKort(d)) + '</span>';
 
 function sektion(type, navn, antal, krop) {
   const foldet = !!ui.foldet[type];
