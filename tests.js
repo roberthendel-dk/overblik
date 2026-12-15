@@ -229,6 +229,13 @@
       const andenDag = PP.lavOverblik(hs, { onlineDato: '2026-12-15', online: true, print: false, nuDato: '2026-12-14', nuTid: '12:00' });
       if (andenDag.tekst.indexOf('På vej') >= 0) throw new Error('kun i dag skal deles op');
     });
+    t('Prioritet online: frivillig, med i overblik og Excel', () => {
+      const h = PP.nyHistorie({ id: 'p1', rubrik: 'Stor sag', online: true, onlineDato: '2026-12-16', onlinePrioritet: 'Top', opdateret: '2026-12-15T10:00:00Z' });
+      lig(PP.nyHistorie({}).onlinePrioritet, '', 'tom som standard');
+      const o = PP.lavOverblik([h], { onlineDato: '2026-12-16', online: true, print: false });
+      if (o.tekst.indexOf('Stor sag – prioritet: Top') < 0) throw new Error(o.tekst);
+      lig(PP.fraArk(PP.tilArk({ historier: [h], indstillinger: PP.standardIndstillinger() })).historier[0].onlinePrioritet, 'Top');
+    });
     t('Overblik på søndag: ingen papiravis', () => {
       const o = PP.lavOverblik([], { dato: '2026-12-13', print: true, online: true, kommuner: [] });
       if (o.tekst.indexOf('Ingen papiravis') < 0) throw new Error('mangler besked');

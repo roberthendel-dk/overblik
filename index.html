@@ -335,6 +335,14 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .sek-print.laast .sek-titel { color: var(--grafit); }
 .sek-print.laast .h:not([data-s="faerdig"]), .sek-print.laast .kom-hoved, .sek-print.laast .kom-tal { opacity: .8; }
 .maerke.laast { background: var(--blaek); color: #fff; border-color: var(--blaek); }
+.prio { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--grafit); }
+.prio-streger { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 11px; }
+.prio-streger i { width: 3px; background: var(--linje); border-radius: 1px; }
+.prio-streger i:nth-child(1) { height: 3px; } .prio-streger i:nth-child(2) { height: 5px; } .prio-streger i:nth-child(3) { height: 7px; }
+.prio-streger i:nth-child(4) { height: 9px; } .prio-streger i:nth-child(5) { height: 11px; }
+.prio-streger i.til { background: currentColor; }
+.prio-3 { color: #8a5300; } .prio-4 { color: var(--roed); } .prio-5 { color: #fff; background: var(--roed); padding: 2px 6px 2px 5px; border-radius: 999px; }
+.prio-5 .prio-streger i { background: rgba(255,255,255,.4); } .prio-5 .prio-streger i.til { background: #fff; }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -484,7 +492,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
             <label class="felt"><span>Journalist eller journalister (adskil med komma)</span><input name="journalister" autocomplete="off" list="journalistListe"></label>
             <div class="forslag" id="journalistForslag"></div>
           </div>
-          <label class="felt"><span>Kommune</span><select name="kommune"></select></label>
+          <label class="felt"><span>Kommune</span><select name="kommune" required></select><span class="fejl" data-fejl="kommune"></span></label>
           <div class="felt">
             <label class="felt"><span>Artikel-id</span><input name="artikelId" autocomplete="off" placeholder="Id eller URL fra DrPublish/sn.dk"></label>
             <span class="hjaelp" id="artikelHjaelp" hidden></span>
@@ -517,6 +525,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
           <label class="felt" data-online-dato><span>Udgivelsesdato</span><input type="date" name="onlineDato"><span class="fejl" data-fejl="onlineDato"></span></label>
           <label class="felt" data-online-dato><span>Planlagt kl.</span><input type="time" name="onlineTid"></label>
           <label class="felt"><span>Udgivelsesstatus</span><select name="udgivelsesstatus"></select></label>
+          <label class="felt"><span>Prioritet (frivillig)</span><select name="onlinePrioritet"></select></label>
         </div>
       </fieldset>
       <fieldset data-ikke-fast>
@@ -606,7 +615,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-15c"></script>
+<script src="kerne.js?v=2026-12-15d"></script>
 <script>
 (function () {
 'use strict';
@@ -763,6 +772,13 @@ function pille(s, kort) {
 const statusHTML = (s) => pille(s, STATUS);
 const udgStatusHTML = (s) => pille(s, UDG_STATUS);
 const statusKlasse = (s, kort) => (kort[s] || ['ukendt'])[0];
+/** Prioritet online: lille mærke med 1–5 streger, kun når den er sat */
+function prioHTML(p) {
+  const i = PP.PRIORITETER.indexOf(p);
+  if (i < 0) return '';
+  return '<span class="prio prio-' + (i + 1) + '" title="Prioritet: ' + esc(p) + '"><span class="prio-streger" aria-hidden="true">' +
+    [1, 2, 3, 4, 5].map((n) => '<i' + (n <= i + 1 ? ' class="til"' : '') + '></i>').join('') + '</span>' + esc(p) + '</span>';
+}
 const IKON_REDIGER = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>';
 const IKON_SE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5M12 9.5V13H3V4h3.5"/></svg>';
 
@@ -900,7 +916,7 @@ function renderDag(d, i, hs, journalistFilter) {
     [esc(jListe(h)), esc(h.kommune || 'Uden kommune'), fmtOrd(h) ? esc(fmtOrd(h)) : ''])).join('')
     : '<div class="tom">Ingen forventede leverancer</div>';
   const onlHTML = onl.length ? onl.map((h) => raekke(h, h.onlineTid ? fmtTid(h.onlineTid) : '–',
-    [esc(jListe(h)), esc(h.kommune || 'Uden kommune')], true)).join('')
+    [prioHTML(h.onlinePrioritet), esc(jListe(h)), esc(h.kommune || 'Uden kommune')], true)).join('')
     : '<div class="tom">Ingen onlinehistorier</div>';
 
   const erIDag = d === view.idag;
@@ -1302,6 +1318,7 @@ function aabnKort(id, forvalg) {
   form.onlineDato.value = v.onlineDato;
   form.onlineTid.value = v.onlineTid;
   fyldSelect(form.udgivelsesstatus, PP.UDGIVELSESSTATUS, v.udgivelsesstatus);
+  fyldSelect(form.onlinePrioritet, [['', 'Ingen prioritet']].concat(PP.PRIORITETER.map((p) => [p, p])), v.onlinePrioritet || '');
   form.print.checked = !!v.print;
   form.printUkendt.checked = !!v.print && !v.printDato;
   fyldPrintDatoer(v.printDato);
@@ -1442,6 +1459,7 @@ form.addEventListener('submit', (e) => {
   $$('[aria-invalid]', form).forEach((el) => el.removeAttribute('aria-invalid'));
   let ok = true;
   if (!form.arbejdsrubrik.value.trim()) { fejl('arbejdsrubrik', 'Skriv en arbejdsrubrik.'); ok = false; }
+  if (!kortFast && !form.kommune.value) { fejl('kommune', 'Vælg en kommune.'); ok = false; }
   const raaId = form.artikelId.value;
   const id = PP.udtraekArtikelId(raaId);
   if (raaId.trim() && !id) { fejl('artikelId', 'Kan ikke finde et artikel-id. Indsæt id\'et eller en URL fra DrPublish eller sn.dk.'); ok = false; }
@@ -1473,6 +1491,7 @@ form.addEventListener('submit', (e) => {
     onlineDato: form.online.checked && !form.onlineUkendt.checked ? form.onlineDato.value : '',
     onlineTid: form.online.checked && !form.onlineUkendt.checked ? form.onlineTid.value : '',
     udgivelsesstatus: form.udgivelsesstatus.value,
+    onlinePrioritet: form.online.checked ? form.onlinePrioritet.value : '',
     print: form.print.checked,
     printDato: form.print.checked && !form.printUkendt.checked ? form.printDato.value : '',
     noter: form.noter.value

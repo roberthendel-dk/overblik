@@ -59,6 +59,12 @@ Knappen **Generér overblik** samler en dags historier til en mail: endelig rubr
 
 En onlinehistorie markeret *Udgivet* vises som gul **Klar til udgivelse**, indtil det planlagte tidspunkt er passeret. Derefter bliver den grøn **Udgivet** af sig selv, også uden genindlæsning. Linket til sn.dk bliver først aktivt fra udgivelsestidspunktet. Har historien ikke et klokkeslæt, regnes den som udgivet fra udgivelsesdagens start.
 
+## Prioritet online
+
+Under Online i historiekortet kan man vælge en prioritet: *Lav, Mellem, Høj, Meget høj* eller *Top*. Feltet er frivilligt. Prioriteten vises som et lille mærke med en til fem streger på artiklen under Online. *Top* er en rød pille. Prioriteten står også i Generér overblik og i Excel-kolonnen *Prioritet online*.
+
+**Kommune** er obligatorisk: En historie kan ikke gemmes uden.
+
 ## Tid & Sted
 
 Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den står i dagens hoved lige under „Mangler x sider“ som en række små knapper med kommunenavn og status.

@@ -357,6 +357,7 @@
   const KOMMUNER = ['Faxe', 'Næstved', 'Slagelse', 'Sorø', 'Vordingborg'];
   const PRODUKTIONSSTATUS = ['Idé', 'Planlagt', 'I gang', 'Leveret', 'Redigeret', 'Færdig'];
   const UDGIVELSESSTATUS = ['Planlagt', 'Klar til udgivelse', 'Udgivet', 'Udskudt'];
+  const PRIORITETER = ['Lav', 'Mellem', 'Høj', 'Meget høj', 'Top']; // online, frivillig
 
   function nytId() {
     if (root.crypto && root.crypto.randomUUID) return root.crypto.randomUUID();
@@ -396,6 +397,7 @@
       onlineDato: '',
       onlineTid: '',
       udgivelsesstatus: 'Planlagt',
+      onlinePrioritet: '',
       print: false,
       printDato: '',
       noter: '',
@@ -437,7 +439,7 @@
     const html = [];
     let antal = 0;
 
-    function punkt(h, tid, status) {
+    function punkt(h, tid, status, prio) {
       antal++;
       const mangler = [];
       if (!h.rubrik) mangler.push('endelig rubrik');
@@ -448,13 +450,14 @@
       const by = byline(h.journalister);
       const url = h.artikelId ? artikelLink(links.rediger, h.artikelId) : '';
       const foran = tid ? tid.replace(':', '.') + '  ' : '';
-      linjer.push(foran + rubrik + (h.rubrik ? '' : ' [arbejdsrubrik]') + (status ? ' (' + status + ')' : ''));
+      linjer.push(foran + rubrik + (h.rubrik ? '' : ' [arbejdsrubrik]') + (status ? ' (' + status + ')' : '') + (prio ? ' – prioritet: ' + prio : ''));
       if (by) linjer.push(by);
       linjer.push(url || 'Intet link til DrPublish endnu');
       linjer.push('');
       html.push('<p style="margin:0 0 12px">' + (tid ? escHtml(tid.replace(':', '.')) + ' &nbsp;' : '') +
         '<strong>' + escHtml(rubrik) + '</strong>' + (h.rubrik ? '' : ' <em>[arbejdsrubrik]</em>') +
         (status ? ' <span style="color:#8a5300">(' + escHtml(status) + ')</span>' : '') +
+        (prio ? ' <span style="color:#a8261e">– prioritet: ' + escHtml(prio) + '</span>' : '') +
         (by ? '<br>' + escHtml(by) : '') + '<br>' +
         (url ? '<a href="' + escHtml(url) + '">' + escHtml(url) + '</a>' : '<em>Intet link til DrPublish endnu</em>') + '</p>');
     }
@@ -510,11 +513,11 @@
           linjer.push(navn + ' (' + liste.length + ')', '');
           html.push('<p style="margin:12px 0 6px;font-size:13px"><strong>' + escHtml(navn) + '</strong> (' + liste.length + ')</p>');
           if (!liste.length) { linjer.push(navn === 'Udgivet' ? 'Intet udgivet endnu.' : 'Intet på vej.', ''); html.push('<p style="margin:0 0 12px"><em>' + (navn === 'Udgivet' ? 'Intet udgivet endnu.' : 'Intet på vej.') + '</em></p>'); }
-          liste.forEach((h) => punkt(h, h.onlineTid || '', medStatus ? visUdgStatus(h, opt.nuDato, opt.nuTid || '00:00') : ''));
+          liste.forEach((h) => punkt(h, h.onlineTid || '', medStatus ? visUdgStatus(h, opt.nuDato, opt.nuTid || '00:00') : '', h.onlinePrioritet));
         });
         return;
       }
-      onl.forEach((h) => punkt(h, h.onlineTid || ''));
+      onl.forEach((h) => punkt(h, h.onlineTid || '', '', h.onlinePrioritet));
     }
     // Kronologisk: den tidligste dato først; samme dato giver papiravisen først
     if (opt.print && opt.online && oDato < pDato) { onlineDel(); printDel(); }
@@ -579,7 +582,7 @@
     ['omfangForventet', 'Forventet ordtal'], ['omfangFaktisk', 'Faktisk ordtal'],
     ['produktionsstatus', 'Produktionsstatus'],
     ['online', 'Online'], ['onlineDato', 'Onlinedato'], ['onlineTid', 'Onlinetidspunkt'],
-    ['udgivelsesstatus', 'Udgivelsesstatus'],
+    ['udgivelsesstatus', 'Udgivelsesstatus'], ['onlinePrioritet', 'Prioritet online'],
     ['print', 'Print'], ['printDato', 'Printdato'],
     ['noter', 'Noter'], ['fast', 'Type'], ['opdateret', 'Opdateret'], ['slettet', 'Slettet']
   ];
@@ -651,6 +654,7 @@
         onlineDato: normaliserDato(g('onlineDato')),
         onlineTid: normaliserTid(g('onlineTid')),
         udgivelsesstatus: String(g('udgivelsesstatus') || 'Planlagt'),
+        onlinePrioritet: PRIORITETER.includes(String(g('onlinePrioritet') || '')) ? String(g('onlinePrioritet')) : '',
         print: fraJaNej(g('print')),
         printDato: normaliserDato(g('printDato')),
         noter: String(g('noter') || ''),
@@ -671,7 +675,7 @@
     paaskedag, danskeHelligdage,
     sideforbrug, fmtSider,
     STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink, kodVisning, afkodVisning,
-    KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS,
+    KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS, PRIORITETER,
     nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank, byline, lavOverblik,
     TS_NAVN, tsId, tidOgStedForDag,
     KOLONNER, tilArk, fraArk
