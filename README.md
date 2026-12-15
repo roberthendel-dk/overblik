@@ -41,6 +41,15 @@ Printsektionen under en dag viser den avis, der udkommer **dagen efter**, altså
 
 Historierne har stadig avisens udgivelsesdato som printdato. Det er kun visningen, der viser avisen under dagen før.
 
+### Særlige udgivelsesplaner
+
+Under **Indstillinger › Udgivelsesdage › Særlige udgivelsesplaner** kan du for en bestemt avis ændre:
+
+- **Produktionsdag:** hvilken dag avisen laves. Avisen står så under den dag i overblikket i stedet for dagen før. Laves to aviser samme dag, får dagen en printsektion og en Tid & Sted-række for hver avis.
+- **Trykdeadline:** et andet klokkeslæt end det almindelige, f.eks. 14.00. Der står "Tryk kl. 14.00" i dagens hoved, og skraveringen følger det nye tidspunkt.
+
+Dage, der ikke længere laver en avis, viser f.eks. *Torsdagsavisen 24/12 laves tir. 22/12*. Planerne gemmes i Excel-arket *Printkalender* som type *Særlig plan*.
+
 ## Udgivelsesdage og dage uden papiravis
 
 Under **Indstillinger → Udgivelsesdage**:

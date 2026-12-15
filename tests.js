@@ -136,6 +136,26 @@
       lig(PP.avisNavn('2026-12-15'), 'tirsdagsavisen 15/12');
       lig(PP.avisNavn('2026-12-21'), 'mandagsavisen 21/12');
     });
+    t('Særlig udgivelsesplan: anden produktionsdag og trykdeadline', () => {
+      const k = kal((k) => {
+        k.udenPapiravis.push({ dato: '2026-12-25' }, { dato: '2026-12-26' });
+        k.saerligePlaner.push({ dato: '2026-12-24', produktionsdag: '2026-12-22', trykTid: '14:00' });
+      });
+      lig(PP.produktionsdag('2026-12-24', k), '2026-12-22');
+      lig(PP.produktionsdag('2026-12-23', k), '2026-12-22', 'uden plan: dagen før');
+      lig(PP.aviserForDag('2026-12-22', k), ['2026-12-23', '2026-12-24'], 'to aviser samme dag');
+      lig(PP.aviserForDag('2026-12-23', k), [], 'den 23. laver ingen avis');
+      lig(PP.trykdeadline('2026-12-24', k, '19:30'), '14:00');
+      lig(PP.trykdeadline('2026-12-23', k, '19:30'), '19:30');
+      lig(PP.printStatus('2026-12-24', '2026-12-22', '13:59', '19:30', k), '');
+      lig(PP.printStatus('2026-12-24', '2026-12-22', '14:00', '19:30', k), 'trykken');
+      lig(PP.printStatus('2026-12-24', '2026-12-23', '08:00', '19:30', k), 'trykken', 'dagen efter produktionsdagen');
+    });
+    t('Særlig plan overlever Excel', () => {
+      const ind = PP.standardIndstillinger();
+      ind.kalender.saerligePlaner.push({ dato: '2026-12-24', produktionsdag: '2026-12-22', trykTid: '14:00' });
+      lig(PP.fraArk(PP.tilArk({ historier: [], indstillinger: ind })).indstillinger.kalender.saerligePlaner, ind.kalender.saerligePlaner);
+    });
     t('Kommende printdage springer søndag over', () => {
       lig(PP.kommendePrintdage('2026-12-12', 3, kal()), ['2026-12-12', '2026-12-14', '2026-12-15']);
     });

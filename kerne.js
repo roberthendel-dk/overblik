@@ -63,14 +63,15 @@
   }
 
   /**
-   * Avisens status ud fra dato og klokkeslæt. Avisen med datoen D går i trykken
-   * dagen før kl. trykTid (standard 19:30).
+   * Avisens status ud fra dato og klokkeslæt. Avisen går i trykken på sin produktionsdag
+   * (normalt dagen før) kl. trykTid (standard 19:30). En særlig udgivelsesplan kan ændre begge.
    * '' = kan stadig planlægges, 'trykken' = i trykken, 'udkommet' = udkommet.
    */
-  function printStatus(dato, nuDato, tid, trykTid) {
+  function printStatus(dato, nuDato, tid, trykTid, kalender) {
     if (nuDato >= dato) return 'udkommet';
-    const foer = plusDage(dato, -1);
-    if (nuDato > foer || (nuDato === foer && tid >= (trykTid || '19:30'))) return 'trykken';
+    const foer = produktionsdag(dato, kalender);
+    const tt = trykdeadline(dato, kalender, trykTid);
+    if (nuDato > foer || (nuDato === foer && tid >= tt)) return 'trykken';
     return '';
   }
 
@@ -164,11 +165,29 @@
    * kalender = {
    *   ugedage: [søn, man, tir, ons, tor, fre, lør] som booleans,
    *   udenPapiravis: [{ dato, note }],
-   *   ekstraUdgivelser: [{ dato, note }]
+   *   ekstraUdgivelser: [{ dato, note }],
+   *   saerligePlaner: [{ dato (avisens dato), produktionsdag, trykTid }]
    * }
    */
   function standardKalender() {
-    return { ugedage: [false, true, true, true, true, true, true], udenPapiravis: [], ekstraUdgivelser: [] };
+    return { ugedage: [false, true, true, true, true, true, true], udenPapiravis: [], ekstraUdgivelser: [], saerligePlaner: [] };
+  }
+
+  /** Særlig udgivelsesplan for avisen med denne dato, eller null */
+  function saerligPlan(dato, kalender) {
+    return ((kalender && kalender.saerligePlaner) || []).find((p) => p.dato === dato) || null;
+  }
+
+  /** Dagen, avisen laves: normalt dagen før, medmindre en særlig plan siger andet */
+  function produktionsdag(dato, kalender) {
+    const p = saerligPlan(dato, kalender);
+    return p && p.produktionsdag && p.produktionsdag < dato ? p.produktionsdag : plusDage(dato, -1);
+  }
+
+  /** Klokkeslættet, avisen går i trykken: fra en særlig plan, ellers det almindelige */
+  function trykdeadline(dato, kalender, standard) {
+    const p = saerligPlan(dato, kalender);
+    return (p && p.trykTid) || standard || '19:30';
   }
 
   function find(liste, dato) {
@@ -220,12 +239,22 @@
   }
 
   /**
-   * Avisen, der er i produktion på dagen: den, der udkommer dagen efter.
-   * Returnerer '' hvis der ikke udkommer en avis dagen efter (f.eks. lørdag og dagen før en helligdag).
+   * Aviserne, der er i produktion på dagen: normalt den, der udkommer dagen efter.
+   * En særlig udgivelsesplan kan flytte en avis til en anden produktionsdag, så en dag
+   * kan have ingen, én eller flere aviser.
    */
+  function aviserForDag(dato, kalender) {
+    const ud = [];
+    for (let i = 1; i <= 21; i++) {
+      const e = plusDage(dato, i);
+      if (erPrintdag(e, kalender) && produktionsdag(e, kalender) === dato) ud.push(e);
+    }
+    return ud;
+  }
+
+  /** Første avis i produktion på dagen, eller '' */
   function avisForDag(dato, kalender) {
-    const e = plusDage(dato, 1);
-    return erPrintdag(e, kalender) ? e : '';
+    return aviserForDag(dato, kalender)[0] || '';
   }
 
   /** "tirsdagsavisen 17/12" */
@@ -622,9 +651,10 @@
       }));
     });
     const ind = data.indstillinger || standardIndstillinger();
-    const kal = [['Dato', 'Type', 'Note']];
+    const kal = [['Dato', 'Type', 'Note', 'Produktionsdag', 'Trykdeadline']];
     (ind.kalender.udenPapiravis || []).forEach((x) => kal.push([x.dato, 'Ingen papiravis', x.note || '']));
     (ind.kalender.ekstraUdgivelser || []).forEach((x) => kal.push([x.dato, 'Ekstra udgivelse', x.note || '']));
+    (ind.kalender.saerligePlaner || []).forEach((x) => kal.push([x.dato, 'Særlig plan', '', x.produktionsdag || '', x.trykTid || '']));
     const rest = Object.assign({}, ind);
     rest.kalender = { ugedage: ind.kalender.ugedage };
     const indst = [['Nøgle', 'Værdi']];
@@ -642,9 +672,14 @@
     ind.kalender = Object.assign(standardKalender(), ind.kalender || {});
     ind.kalender.udenPapiravis = [];
     ind.kalender.ekstraUdgivelser = [];
-    (ark.Printkalender || []).slice(1).forEach(([d, type, note]) => {
+    ind.kalender.saerligePlaner = [];
+    (ark.Printkalender || []).slice(1).forEach(([d, type, note, prod, tryk]) => {
       const dato = normaliserDato(d);
       if (!dato) return;
+      if (/særlig|saerlig|plan/i.test(type || '')) {
+        ind.kalender.saerligePlaner.push({ dato, produktionsdag: normaliserDato(prod), trykTid: normaliserTid(tryk) });
+        return;
+      }
       const liste = /ekstra/i.test(type || '') ? ind.kalender.ekstraUdgivelser : ind.kalender.udenPapiravis;
       liste.push({ dato, note: note ? String(note) : '' });
     });
@@ -691,7 +726,8 @@
     TZ, erGyldigDato, plusDage, forskelDage, ugedag, iDag, nuTid, printStatus, visUdgStatus, ugenummer, lav,
     formatLang, formatKort, dagsNavn, dageFra, normaliserDato, normaliserTid,
     UGEDAGE, UGEDAGE_KORT, MAANEDER,
-    standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage, avisForDag, avisNavn,
+    standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage, avisForDag, aviserForDag, avisNavn,
+    saerligPlan, produktionsdag, trykdeadline,
     paaskedag, danskeHelligdage,
     sideforbrug, fmtSider,
     STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink, kodVisning, afkodVisning,

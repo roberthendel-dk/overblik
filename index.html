@@ -347,6 +347,9 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .prio-streger i.til { background: currentColor; }
 .prio-3 { color: #8a5300; } .prio-4 { color: var(--roed); } .prio-5 { color: #fff; background: var(--roed); padding: 2px 6px 2px 5px; border-radius: 999px; }
 .prio-5 .prio-streger i { background: rgba(255,255,255,.4); } .prio-5 .prio-streger i.til { background: #fff; }
+.tilfoej .felt { min-width: 150px; }
+.maerke-raekke { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; width: 100%; }
+.maerke-avis { font-size: 12px; font-weight: 600; }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -635,7 +638,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-16a"></script>
+<script src="kerne.js?v=2026-12-16b"></script>
 <script>
 (function () {
 'use strict';
@@ -673,6 +676,7 @@ function normaliserData(d) {
   if (!d || typeof d !== 'object') return std;
   const ind = Object.assign(PP.standardIndstillinger(), d.indstillinger || {});
   ind.kalender = Object.assign(PP.standardKalender(), ind.kalender || {});
+  ind.kalender.saerligePlaner = ind.kalender.saerligePlaner || [];
   ind.links = Object.assign({}, PP.STANDARD_LINKS, ind.links || {});
   ind.kommuner = (ind.kommuner && ind.kommuner.length) ? ind.kommuner : PP.KOMMUNER.slice();
   ind.trykTid = /^\d{2}:\d{2}$/.test(ind.trykTid || '') ? ind.trykTid : '19:30';
@@ -886,53 +890,72 @@ function render() {
     esc(PP.dagsNavn(d, view.idag)) + '<small>' + esc(PP.formatKort(d)) + '</small></button>').join('');
 }
 
-function renderDag(d, i, hs, journalistFilter) {
-  // Print under en dag er avisen, der udkommer dagen efter (den, der er i produktion)
-  const avis = PP.plusDage(d, 1);
-  const printdag = !!PP.avisForDag(d, kal());
+/** Mærker, Tid & Sted og printsektion for én avis i produktion på dagen d */
+function printDel(d, avis, hs, journalistFilter, medBank, flere) {
   const note = PP.printdagNote(avis, kal());
-  const erEkstra = printdag && !kal().ugedage[PP.ugedag(avis)];
+  const erEkstra = !kal().ugedage[PP.ugedag(avis)];
+  const plan = PP.saerligPlan(avis, kal());
+  const ts = tsForDag(avis).filter(passerFilter);
+  const grupper = printForDag(avis, hs, ts);
+  const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
+  const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
+  const haster = presserendeAviser().includes(avis);
+  const status = avisStatus(avis);
+  let m = flere ? '<span class="maerke-avis">' + esc(PP.avisNavn(avis).replace(/^./, (c) => c.toUpperCase())) + ':</span>' : '';
+  if (status) m += '<span class="maerke laast">' + (status === 'trykken' ? 'I trykken' : 'Udkommet') + '</span>';
+  if (erEkstra) m += '<span class="maerke ekstra">' + esc(note || 'Ekstra udgivelse') + '</span>';
+  if (plan && plan.trykTid && !status) m += '<span class="maerke ekstra">Tryk kl. ' + esc(fmtTid(plan.trykTid)) + '</span>';
+  const siderI = grupper.reduce((s, g) => s + g.sider, 0);
+  const maalI = grupper.reduce((s, g) => s + g.maal, 0);
+  m += '<span class="maerke" title="Sider med stof i forhold til sidemålet">' + PP.fmtSider(siderI) + (journalistFilter ? ' sider' : ' af ' + PP.fmtSider(maalI) + ' sider') + '</span>';
+  if (mangler > 0.05 && !status) m += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
+  m += '<span class="maerke">' + antalPrint + (antalPrint === 1 ? ' enhed til print' : ' enheder til print') + '</span>';
+  if (flere) m = '<div class="maerke-raekke">' + m + '</div>';
+  const medStof = grupper.filter((g) => g.historier.length);
+  const udenStof = grupper.filter((g) => !g.historier.length);
+  let tommeHTML = '';
+  if (udenStof.length) {
+    const manglerTomme = udenStof.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
+    tommeHTML = '<div class="kom-tomme"><span><span class="kom-tomme-lbl">Intet stof:</span> ' + esc(udenStof.map((g) => g.kommune).join(', ')) + '</span>' +
+      (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
+  }
+  let html = sektion('print', 'Print<span class="sek-dato"> · ' + esc(PP.avisNavn(avis)) + '</span>',
+    antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
+    medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + (medBank ? dagBank(d, hs, false) : '') +
+    (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
+  if (status) html = html.replace('class="sektion sek-print"', 'class="sektion sek-print laast"');
+  const tsTekst = tsLinje(ts);
+  return { maerker: m, html, ts: flere && tsTekst ? tsTekst.replace('>' + esc(PP.TS_NAVN) + '<', '>' + esc(PP.TS_NAVN) + ' ' + esc(PP.formatKort(avis)) + '<') : tsTekst };
+}
+
+function renderDag(d, i, hs, journalistFilter) {
   const lev = hs.filter((h) => h.leveringDato === d).sort((a, b) => (a.leveringTid || '99').localeCompare(b.leveringTid || '99'));
   const onl = hs.filter((h) => h.online && h.onlineDato === d).sort((a, b) => (a.onlineTid || '99').localeCompare(b.onlineTid || '99'));
 
+  // Print under en dag er de aviser, der er i produktion: normalt den, der udkommer dagen efter
+  const aviser = PP.aviserForDag(d, kal());
   let maerker = '';
   let printHTML = '';
   let tsHTML = '';
-  if (printdag) {
-    const ts = tsForDag(avis).filter(passerFilter);
-    const grupper = printForDag(avis, hs, ts);
-    tsHTML = tsLinje(ts);
-    const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
-    const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
-    const haster = presserendeAviser().includes(avis);
-    const status = avisStatus(avis);
-    if (status) maerker += '<span class="maerke laast">' + (status === 'trykken' ? 'I trykken' : 'Udkommet') + '</span>';
-    if (erEkstra) maerker += '<span class="maerke ekstra">' + esc(note || 'Ekstra udgivelse') + '</span>';
-    const siderI = grupper.reduce((s, g) => s + g.sider, 0);
-    const maalI = grupper.reduce((s, g) => s + g.maal, 0);
-    maerker += '<span class="maerke" title="Sider med stof i forhold til sidemålet">' + PP.fmtSider(siderI) + (journalistFilter ? ' sider' : ' af ' + PP.fmtSider(maalI) + ' sider') + '</span>';
-    if (mangler > 0.05 && !status) maerker += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
-    maerker += '<span class="maerke">' + antalPrint + (antalPrint === 1 ? ' enhed til print' : ' enheder til print') + '</span>';
-    const medStof = grupper.filter((g) => g.historier.length);
-    const udenStof = grupper.filter((g) => !g.historier.length);
-    let tommeHTML = '';
-    if (udenStof.length) {
-      const manglerTomme = udenStof.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
-      tommeHTML = '<div class="kom-tomme"><span><span class="kom-tomme-lbl">Intet stof:</span> ' + esc(udenStof.map((g) => g.kommune).join(', ')) + '</span>' +
-        (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
-    }
-    printHTML = sektion('print', 'Print<span class="sek-dato"> · ' + esc(PP.avisNavn(avis)) + '</span>',
-      antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
-      medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + dagBank(d, hs, false) +
-      (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
-    if (status) printHTML = printHTML.replace('class="sektion sek-print"', 'class="sektion sek-print laast"');
-  } else {
+  aviser.forEach((avis, nr) => {
+    const del = printDel(d, avis, hs, journalistFilter, nr === 0, aviser.length > 1);
+    maerker += del.maerker; printHTML += del.html; tsHTML += del.ts;
+  });
+  const imorgen = PP.plusDage(d, 1);
+  if (!aviser.length) {
+    const note = PP.printdagNote(imorgen, kal());
+    const andenDag = PP.erPrintdag(imorgen, kal()); // avisen laves en anden dag (særlig plan)
     maerker += '<span class="maerke">Ingen avis i produktion</span>';
-    printHTML = '<div class="ingen-print"><span>Ingen avis i produktion<br><small>Der udkommer ingen papiravis ' + esc(PP.formatKort(avis)) + (note ? ' – ' + esc(note) : '') + '</small></span></div>' + dagBank(d, hs, true);
-    const fejl = hs.filter((h) => h.print && h.printDato === avis);
+    printHTML = '<div class="ingen-print"><span>Ingen avis i produktion<br><small>' +
+      (andenDag ? esc(PP.avisNavn(imorgen).replace(/^./, (c) => c.toUpperCase())) + ' laves ' + esc(PP.formatKort(PP.produktionsdag(imorgen, kal())))
+        : 'Der udkommer ingen papiravis ' + esc(PP.formatKort(imorgen)) + (note ? ' – ' + esc(note) : '')) +
+      '</small></span></div>' + dagBank(d, hs, true);
+  }
+  if (!PP.erPrintdag(imorgen, kal())) {
+    const fejl = hs.filter((h) => h.print && h.printDato === imorgen);
     if (fejl.length) {
       let naeste = '';
-      try { naeste = PP.naestePrintdag(avis, kal()); } catch (e) { /* ingen */ }
+      try { naeste = PP.naestePrintdag(imorgen, kal()); } catch (e) { /* ingen */ }
       printHTML += '<div class="fejlplaceret" role="alert"><h4>Planlagt til en dag uden papiravis</h4>' +
         fejl.map((h) => '<div class="r"><button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
           (naeste ? '<button class="knap lille" type="button" data-flyt="' + esc(h.id) + '" data-til="' + naeste + '">Flyt til ' + esc(PP.formatKort(naeste)) + '</button>' : '') +
@@ -977,7 +1000,7 @@ function presserendeAviser() {
 /** Udgivelsesstatus som vist nu: "Udgivet" først når tidspunktet er passeret */
 const udgStatus = (h) => PP.visUdgStatus(h, view.idag, PP.nuTid());
 /** '' | 'trykken' | 'udkommet' for avisen med denne dato lige nu */
-const avisStatus = (d) => PP.printStatus(d, view.idag, PP.nuTid(), ind().trykTid);
+const avisStatus = (d) => PP.printStatus(d, view.idag, PP.nuTid(), ind().trykTid, kal());
 
 /** Tid & Sted: én lille knap pr. kommune med status */
 function tsLinje(ts) {
@@ -1644,6 +1667,17 @@ function renderIndstillinger() {
       '<h3>Ekstra udgivelsesdatoer</h3><p>Dage, hvor papiravisen udkommer, selv om ugedagen normalt er fravalgt, f.eks. en søndag med særudgave.</p>' +
       '<div class="liste">' + liste(k.ekstraUdgivelser || [], 'ekstra') + '</div>' +
       '<form class="tilfoej" data-tilfoej="ekstra"><input type="date" name="dato" required aria-label="Dato"><input name="note" placeholder="Note, f.eks. særudgave" aria-label="Note"><button class="knap" type="submit">Tilføj dato</button></form>' +
+      '<h3>Særlige udgivelsesplaner</h3><p>For en bestemt avis kan du ændre, hvilken dag den laves, og hvornår den går i trykken, f.eks. omkring jul. Avisen står så under produktionsdagen i overblikket, og skraveringen følger den nye trykdeadline.</p>' +
+      '<div class="liste">' + ((k.saerligePlaner || []).length ? k.saerligePlaner.slice().sort((a, b) => (a.dato < b.dato ? -1 : 1)).map((x) =>
+        '<div class="r"><span class="d">' + esc(PP.avisNavn(x.dato).replace(/^./, (c) => c.toUpperCase())) + ' ' + x.dato.slice(0, 4) + '</span><span class="n">' +
+        esc([x.produktionsdag ? 'laves ' + PP.formatKort(x.produktionsdag) : '', x.trykTid ? 'i trykken kl. ' + fmtTid(x.trykTid) : ''].filter(Boolean).join(', ')) +
+        (PP.erPrintdag(x.dato, k) ? '' : ' – <span style="color:var(--roed)">der udkommer ingen avis den dag</span>') + '</span>' +
+        '<button class="knap lille" type="button" data-fjern-plan="' + x.dato + '">Fjern</button></div>').join('') : '<div class="tom">Ingen særlige planer</div>') + '</div>' +
+      '<form class="tilfoej" data-plan>' +
+      '<label class="felt"><span>Avisens dato</span><input type="date" name="dato" required></label>' +
+      '<label class="felt"><span>Laves (frivillig)</span><input type="date" name="prod"></label>' +
+      '<label class="felt"><span>I trykken kl. (frivillig)</span><input type="time" name="tryk"></label>' +
+      '<button class="knap" type="submit" style="align-self:flex-end">Tilføj plan</button></form>' +
       '<h3>Danske helligdage</h3><p>Få forslag til årets helligdage og vælg selv, hvilke der skal tilføjes som dage uden papiravis.</p>' +
       '<div class="tilfoej"><label class="sr" for="helligAar">År</label><select id="helligAar" class="knap">' +
       [0, 1, 2].map((n) => { const y = Number(view.idag.slice(0, 4)) + n; return '<option' + (y === helligAar ? ' selected' : '') + '>' + y + '</option>'; }).join('') +
@@ -1728,6 +1762,20 @@ $('#indPanel').addEventListener('change', (e) => {
   if (t.dataset.ugedag !== undefined) renderIndstillinger();
 });
 $('#indPanel').addEventListener('submit', (e) => {
+  const fp = e.target.closest('[data-plan]');
+  if (fp) {
+    e.preventDefault();
+    const dato = fp.dato.value, prod = fp.prod.value, tryk = fp.tryk.value;
+    if (!PP.erGyldigDato(dato)) { visToast('Vælg avisens dato.'); return; }
+    if (!prod && !tryk) { visToast('Angiv en produktionsdag, en trykdeadline eller begge.'); return; }
+    if (prod && prod >= dato) { visToast('Produktionsdagen skal ligge før avisens dato.'); return; }
+    opdaterIndstillinger((s) => {
+      s.kalender.saerligePlaner = (s.kalender.saerligePlaner || []).filter((x) => x.dato !== dato).concat({ dato, produktionsdag: prod || '', trykTid: tryk || '' });
+    });
+    renderIndstillinger();
+    visToast('Særlig plan for ' + PP.avisNavn(dato) + (PP.erPrintdag(dato, kal()) ? '' : '. Bemærk: der udkommer ingen avis den dag'));
+    return;
+  }
   const f = e.target.closest('[data-tilfoej]');
   if (!f) return;
   e.preventDefault();
@@ -1742,6 +1790,11 @@ $('#indPanel').addEventListener('submit', (e) => {
 });
 $('#indPanel').addEventListener('click', (e) => {
   const t = e.target;
+  const fjp = t.closest('[data-fjern-plan]');
+  if (fjp) {
+    opdaterIndstillinger((s) => { s.kalender.saerligePlaner = (s.kalender.saerligePlaner || []).filter((x) => x.dato !== fjp.dataset.fjernPlan); });
+    renderIndstillinger(); return;
+  }
   const fj = t.closest('[data-fjern]');
   if (fj) {
     const key = fj.dataset.fjern === 'uden' ? 'udenPapiravis' : 'ekstraUdgivelser';
