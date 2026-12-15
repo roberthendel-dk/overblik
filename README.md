@@ -25,7 +25,6 @@ Husk at tilføje værktøjet til listen i `nav.js`.
 - Tastatur: ← → én dag, Shift + ← → fire dage, T i dag.
 - Filtrér på kommune (klik på en eller flere) og journalist. Startdato og filtre står i adressen, så en visning kan deles som link.
 - Klik på en sektionsoverskrift for at folde den sammen. Det huskes i browseren.
-- Når man scroller, bliver dagens hoved med ugedag, dato, mærker og Tid & Sted liggende øverst i kolonnen i en kompakt udgave.
 - Klik på en historie for at åbne historiekortet.
 - **Print** viser historierne pr. kommune med sideforbrug, sidemål og manglende eller overskydende stof. De små sider er en ombrydningsdummy: fyldte sider er stof, røde tomme sider mangler stof, stiplede sider er stof ud over målet. Når der er filtreret på journalist, vises sidemål ikke, fordi tallene så kun dækker en del af stoffet.
 - Siden skifter selv til ny dato ved midnat (dansk tid), hvis den viste i dag.

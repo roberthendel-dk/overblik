@@ -97,19 +97,7 @@ a { color: var(--blaa); }
 .gitter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: calc(100vh - 140px); }
 .dag { border-right: 1px solid var(--linje); background: var(--papir); min-width: 0; }
 .dag:last-child { border-right: 0; }
-.dag-hoved {
-  padding: 14px 18px 12px; border-bottom: 1px solid var(--linje); border-top: 3px solid transparent; background: var(--flade);
-  /* Klæber øverst i kolonnen under værktøjslinjen, når man scroller */
-  position: sticky; top: var(--klaeb-top, 0px); z-index: 3;
-}
-/* Kompakt hoved, mens man scroller */
-.rullet .dag-hoved { padding-top: 8px; padding-bottom: 8px; box-shadow: 0 6px 12px -8px rgba(26,28,30,.25); }
-.rullet .dag-navn { font-size: 17px; display: inline; }
-.rullet .dag-dato { display: inline; margin-left: 8px; }
-.rullet .dag-maerker { margin-top: 4px; min-height: 0; }
-.rullet .ts-linje { margin-top: 5px; padding-top: 5px; }
-.rullet .ts-lbl { font-size: 12px; }
-.rullet .ts-knap { min-height: 22px; padding-top: 2px; padding-bottom: 2px; }
+.dag-hoved { padding: 14px 18px 12px; border-bottom: 1px solid var(--linje); border-top: 3px solid transparent; background: var(--flade); }
 .dag.idag .dag-hoved { border-top-color: var(--blaa); }
 .dag-navn { font: 700 21px/1.15 var(--serif); margin: 0; }
 .dag.idag .dag-navn { color: var(--blaa); }
@@ -2087,27 +2075,9 @@ const Visning = {
   }
 };
 
-/* ============ Klæbende dagshoved ============ */
-// Dagshovedet klæber lige under værktøjslinjen (på mobil under fanerne) og bliver kompakt, når man scroller
-function maalKlaeb() {
-  const over = erMobil() ? $('#faner') : $('.linje');
-  document.documentElement.style.setProperty('--klaeb-top', (over ? over.offsetHeight : 0) + 'px');
-}
-function tjekRullet() {
-  const g = $('#gitter');
-  const top = g ? g.getBoundingClientRect().top : 1;
-  const over = erMobil() ? $('#faner') : $('.linje');
-  document.documentElement.classList.toggle('rullet', top < (over ? over.offsetHeight : 0) - 4);
-}
-window.addEventListener('scroll', tjekRullet, { passive: true });
-window.addEventListener('resize', () => { maalKlaeb(); tjekRullet(); });
-if (window.ResizeObserver) new ResizeObserver(maalKlaeb).observe($('.linje'));
-
 /* ============ Start ============ */
 laesURL();
 render();
-maalKlaeb();
-tjekRullet();
 if (VISNING) {
   Visning.status('arbejder', 'Henter planen…');
   Visning.hent();
