@@ -910,7 +910,7 @@ function renderDag(d, i, hs, journalistFilter) {
     const maalI = grupper.reduce((s, g) => s + g.maal, 0);
     maerker += '<span class="maerke" title="Sider med stof i forhold til sidemålet">' + PP.fmtSider(siderI) + (journalistFilter ? ' sider' : ' af ' + PP.fmtSider(maalI) + ' sider') + '</span>';
     if (mangler > 0.05 && !status) maerker += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
-    maerker += '<span class="maerke">' + antalPrint + ' til print</span>';
+    maerker += '<span class="maerke">' + antalPrint + (antalPrint === 1 ? ' enhed til print' : ' enheder til print') + '</span>';
     const medStof = grupper.filter((g) => g.historier.length);
     const udenStof = grupper.filter((g) => !g.historier.length);
     let tommeHTML = '';
