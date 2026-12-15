@@ -125,6 +125,17 @@
       try { PP.naestePrintdag('2026-12-13', k); } catch (e) { fejl = e; }
       if (!fejl) throw new Error('forventede en fejl');
     });
+    t('Under hver dag står avisen, der udkommer dagen efter', () => {
+      const k = kal();
+      lig(PP.avisForDag('2026-12-14', k), '2026-12-15', 'mandag → tirsdagsavisen');
+      lig(PP.avisForDag('2026-12-18', k), '2026-12-19', 'fredag → lørdagsavisen');
+      lig(PP.avisForDag('2026-12-19', k), '', 'lørdag → ingen avis');
+      lig(PP.avisForDag('2026-12-20', k), '2026-12-21', 'søndag → mandagsavisen');
+      const jul = kal((k) => { k.udenPapiravis.push({ dato: '2026-12-25' }, { dato: '2026-12-26' }); });
+      lig(['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'].map((d) => PP.avisForDag(d, jul)), ['2026-12-24', '', '', '', '2026-12-28']);
+      lig(PP.avisNavn('2026-12-15'), 'tirsdagsavisen 15/12');
+      lig(PP.avisNavn('2026-12-21'), 'mandagsavisen 21/12');
+    });
     t('Kommende printdage springer søndag over', () => {
       lig(PP.kommendePrintdage('2026-12-12', 3, kal()), ['2026-12-12', '2026-12-14', '2026-12-15']);
     });

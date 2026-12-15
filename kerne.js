@@ -219,6 +219,21 @@
     return ud;
   }
 
+  /**
+   * Avisen, der er i produktion på dagen: den, der udkommer dagen efter.
+   * Returnerer '' hvis der ikke udkommer en avis dagen efter (f.eks. lørdag og dagen før en helligdag).
+   */
+  function avisForDag(dato, kalender) {
+    const e = plusDage(dato, 1);
+    return erPrintdag(e, kalender) ? e : '';
+  }
+
+  /** "tirsdagsavisen 17/12" */
+  function avisNavn(dato) {
+    const d = new Date(tilUTC(dato));
+    return UGEDAGE[d.getUTCDay()] + 'savisen ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1);
+  }
+
   /** Påskedag (gregoriansk, anonym algoritme) */
   function paaskedag(aar) {
     const a = aar % 19, b = Math.floor(aar / 100), c = aar % 100;
@@ -676,7 +691,7 @@
     TZ, erGyldigDato, plusDage, forskelDage, ugedag, iDag, nuTid, printStatus, visUdgStatus, ugenummer, lav,
     formatLang, formatKort, dagsNavn, dageFra, normaliserDato, normaliserTid,
     UGEDAGE, UGEDAGE_KORT, MAANEDER,
-    standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage,
+    standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage, avisForDag, avisNavn,
     paaskedag, danskeHelligdage,
     sideforbrug, fmtSider,
     STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink, kodVisning, afkodVisning,

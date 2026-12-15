@@ -635,7 +635,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-15e"></script>
+<script src="kerne.js?v=2026-12-16a"></script>
 <script>
 (function () {
 'use strict';
@@ -887,9 +887,11 @@ function render() {
 }
 
 function renderDag(d, i, hs, journalistFilter) {
-  const printdag = PP.erPrintdag(d, kal());
-  const note = PP.printdagNote(d, kal());
-  const erEkstra = printdag && !kal().ugedage[PP.ugedag(d)];
+  // Print under en dag er avisen, der udkommer dagen efter (den, der er i produktion)
+  const avis = PP.plusDage(d, 1);
+  const printdag = !!PP.avisForDag(d, kal());
+  const note = PP.printdagNote(avis, kal());
+  const erEkstra = printdag && !kal().ugedage[PP.ugedag(avis)];
   const lev = hs.filter((h) => h.leveringDato === d).sort((a, b) => (a.leveringTid || '99').localeCompare(b.leveringTid || '99'));
   const onl = hs.filter((h) => h.online && h.onlineDato === d).sort((a, b) => (a.onlineTid || '99').localeCompare(b.onlineTid || '99'));
 
@@ -897,13 +899,13 @@ function renderDag(d, i, hs, journalistFilter) {
   let printHTML = '';
   let tsHTML = '';
   if (printdag) {
-    const ts = tsForDag(d).filter(passerFilter);
-    const grupper = printForDag(d, hs, ts);
+    const ts = tsForDag(avis).filter(passerFilter);
+    const grupper = printForDag(avis, hs, ts);
     tsHTML = tsLinje(ts);
     const antalPrint = grupper.reduce((s, g) => s + g.historier.length, 0);
     const mangler = journalistFilter ? 0 : grupper.reduce((s, g) => s + Math.max(0, g.maal - g.sider), 0);
-    const haster = presserendeAviser().includes(d);
-    const status = avisStatus(d);
+    const haster = presserendeAviser().includes(avis);
+    const status = avisStatus(avis);
     if (status) maerker += '<span class="maerke laast">' + (status === 'trykken' ? 'I trykken' : 'Udkommet') + '</span>';
     if (erEkstra) maerker += '<span class="maerke ekstra">' + esc(note || 'Ekstra udgivelse') + '</span>';
     const siderI = grupper.reduce((s, g) => s + g.sider, 0);
@@ -919,18 +921,18 @@ function renderDag(d, i, hs, journalistFilter) {
       tommeHTML = '<div class="kom-tomme"><span><span class="kom-tomme-lbl">Intet stof:</span> ' + esc(udenStof.map((g) => g.kommune).join(', ')) + '</span>' +
         (!journalistFilter && manglerTomme > 0.05 ? '<span class="kom-diff' + (haster ? ' mangler' : ' roligt') + '">Mangler ' + PP.fmtSider(manglerTomme) + ' sider</span>' : '') + '</div>';
     }
-    printHTML = sektion('print', 'Print' + dagMaerke(d) + (status === 'trykken' ? ' – i trykken' : status === 'udkommet' ? ' – udkommet' : ''),
+    printHTML = sektion('print', 'Print<span class="sek-dato"> · ' + esc(PP.avisNavn(avis)) + '</span>',
       antalPrint + (antalPrint === 1 ? ' historie' : ' historier'),
       medStof.map((g) => renderKommune(g, journalistFilter, haster)).join('') + tommeHTML + dagBank(d, hs, false) +
       (journalistFilter ? '<div class="tom">Sidemål vises ikke, når der er filtreret på journalist.</div>' : ''));
     if (status) printHTML = printHTML.replace('class="sektion sek-print"', 'class="sektion sek-print laast"');
   } else {
-    maerker += '<span class="maerke">Ingen papiravis' + (note ? ' – ' + esc(note) : '') + '</span>';
-    printHTML = '<div class="ingen-print"><span>Ingen papiravis' + (note ? '<br><small>' + esc(note) + '</small>' : '') + '</span></div>' + dagBank(d, hs, true);
-    const fejl = hs.filter((h) => h.print && h.printDato === d);
+    maerker += '<span class="maerke">Ingen avis i produktion</span>';
+    printHTML = '<div class="ingen-print"><span>Ingen avis i produktion<br><small>Der udkommer ingen papiravis ' + esc(PP.formatKort(avis)) + (note ? ' – ' + esc(note) : '') + '</small></span></div>' + dagBank(d, hs, true);
+    const fejl = hs.filter((h) => h.print && h.printDato === avis);
     if (fejl.length) {
       let naeste = '';
-      try { naeste = PP.naestePrintdag(d, kal()); } catch (e) { /* ingen */ }
+      try { naeste = PP.naestePrintdag(avis, kal()); } catch (e) { /* ingen */ }
       printHTML += '<div class="fejlplaceret" role="alert"><h4>Planlagt til en dag uden papiravis</h4>' +
         fejl.map((h) => '<div class="r"><button type="button" class="h-titel" data-aabn="' + esc(h.id) + '">' + esc(titel(h)) + '</button>' +
           (naeste ? '<button class="knap lille" type="button" data-flyt="' + esc(h.id) + '" data-til="' + naeste + '">Flyt til ' + esc(PP.formatKort(naeste)) + '</button>' : '') +

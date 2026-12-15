@@ -29,6 +29,18 @@ Husk at tilføje værktøjet til listen i `nav.js`.
 - **Print** viser historierne pr. kommune med sideforbrug, sidemål og manglende eller overskydende stof. De små sider er en ombrydningsdummy: fyldte sider er stof, røde tomme sider mangler stof, stiplede sider er stof ud over målet. Når der er filtreret på journalist, vises sidemål ikke, fordi tallene så kun dækker en del af stoffet.
 - Siden skifter selv til ny dato ved midnat (dansk tid), hvis den viste i dag.
 
+## Print under hver dag: avisen, der er i produktion
+
+Printsektionen under en dag viser den avis, der udkommer **dagen efter**, altså den, man arbejder på den dag. Overskriften siger, hvilken avis det er, f.eks. *Print · tirsdagsavisen 17/12*.
+
+- Mandag til fredag viser tirsdags- til lørdagsavisen.
+- Lørdag viser ingen avis, fordi der ikke udkommer en avis søndag: *Ingen avis i produktion*.
+- Søndag viser mandagsavisen.
+- Dagen før en dag uden papiravis, f.eks. en helligdag, viser heller ingen avis.
+- Avisen går i trykken kl. 19.30 samme dag, og så bliver kolonnens printsektion skraveret.
+
+Historierne har stadig avisens udgivelsesdato som printdato. Det er kun visningen, der viser avisen under dagen før.
+
 ## Udgivelsesdage og dage uden papiravis
 
 Under **Indstillinger → Udgivelsesdage**:
