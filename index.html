@@ -323,6 +323,11 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .knap.klar:hover { background: #22663a; }
 .knap.klar.er-klar { background: var(--flade); color: #1f6a36; border-color: #b4dbbe; }
 /* Avis i trykken eller udkommet: skraveret printoverblik */
+.sektion.sek-leverancer.laast, .sektion.sek-online.laast {
+  background: repeating-linear-gradient(135deg, #fbfbf9 0 7px, #e9e9e4 7px 8.5px);
+}
+.sek-leverancer.laast .sek-titel, .sek-online.laast .sek-titel { color: var(--grafit); }
+.sek-leverancer.laast .h, .sek-online.laast .h:not([data-s="udgivet"]) { opacity: .8; }
 .sektion.sek-print.laast {
   background: repeating-linear-gradient(135deg, #fbfbf9 0 7px, #e9e9e4 7px 8.5px);
   box-shadow: 0 1px 2px rgba(26,28,30,.04);
@@ -899,14 +904,16 @@ function renderDag(d, i, hs, journalistFilter) {
     : '<div class="tom">Ingen onlinehistorier</div>';
 
   const erIDag = d === view.idag;
+  const forbi = d < view.idag; // dagen er gået: leverancer og online skraveres
+  const skraver = (html, type) => (forbi ? html.replace('class="sektion sek-' + type + '"', 'class="sektion sek-' + type + ' laast"') : html);
   return '<section class="dag' + (erIDag ? ' idag' : '') + (i === view.mobilDag ? ' vist' : '') + '" aria-label="' + esc(PP.formatLang(d, true)) + '">' +
     '<div class="dag-hoved"><h2 class="dag-navn">' + esc(PP.dagsNavn(d, view.idag)) + '</h2>' +
     '<div class="dag-dato">' + esc(PP.formatLang(d)) + ', uge ' + PP.ugenummer(d) + '</div>' +
     '<div class="dag-maerker">' + maerker + '</div>' + tsHTML + '</div>' +
-    sektion('leverancer', 'Leverancer', lev.length + (lev.length === 1 ? ' forventet' : ' forventede') +
+    skraver(sektion('leverancer', 'Leverancer', lev.length + (lev.length === 1 ? ' forventet' : ' forventede') +
       (lev.length ? ' · <span class="' + (lev.every((h) => ERLEVERET.includes(h.produktionsstatus)) ? 'alt-leveret' : '') + '">' +
-        lev.filter((h) => ERLEVERET.includes(h.produktionsstatus)).length + ' leveret</span>' : ''), levHTML) +
-    sektion('online', 'Online', onl.length + (onl.length === 1 ? ' historie' : ' historier'), onlHTML) +
+        lev.filter((h) => ERLEVERET.includes(h.produktionsstatus)).length + ' leveret</span>' : ''), levHTML), 'leverancer') +
+    skraver(sektion('online', 'Online', onl.length + (onl.length === 1 ? ' historie' : ' historier'), onlHTML), 'online') +
     printHTML + '</section>';
 }
 
