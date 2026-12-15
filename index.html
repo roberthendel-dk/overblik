@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Produktionsplan</title>
 <meta name="description" content="Rullende firedagesoverblik over leverancer, online og print">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="ikoner/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest" id="manifestLink">
+<meta name="theme-color" content="#10243b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Produktionsplan">
 <style>
 :root {
   --papir: #f6f6f3;
@@ -2136,6 +2145,12 @@ const Visning = {
     } finally { this.igang = false; }
   }
 };
+
+/* ============ App (PWA) ============ */
+// Service workeren gør værktøjet installerbart og lader det åbne uden net. Kræver https.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
 
 /* ============ Start ============ */
 laesURL();

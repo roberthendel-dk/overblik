@@ -12,6 +12,8 @@ Statiske filer uden build-trin, så værktøjet kan ligge på GitHub Pages eller
 | `preview/index.html` | Laver et visningslink ud fra et offentligt Dropbox-link (…/overblik/preview) |
 | `preview.html` | Sender videre til `preview/` (for gamle bogmærker) |
 | `test.html` | Åbn i browseren for at køre de automatiske tests |
+| `manifest.webmanifest`, `sw.js` | Gør værktøjet til en app (PWA), der kan installeres og åbne uden net |
+| `favicon.svg`, `favicon.ico`, `ikoner/` | Favicon og app-ikoner |
 | `tests.js` | Testene, der køres af `test.html` |
 
 Alle fire filer skal ligge i samme mappe, f.eks. `tools.roberthendel.dk/produktionsplan/`.
@@ -195,6 +197,18 @@ Testene kan også køres i Node:
 ```
 node -e "const r=require('./tests.js').koer(require('./kerne.js'));console.log(r.filter(x=>x.ok).length+'/'+r.length)"
 ```
+
+## Installér som app (PWA)
+
+Produktionsplan kan installeres som en app med eget ikon og vindue:
+
+- **Chrome/Edge på computer:** Klik på installér-ikonet i adresselinjen, eller vælg menuen › *Installer Produktionsplan*.
+- **iPhone/iPad (Safari):** Del › *Føj til hjemmeskærm*.
+- **Android (Chrome):** Menuen › *Installer app*.
+
+Appen åbner også uden net med de data, der er gemt i browseren. Den henter altid den nyeste version af værktøjet, når der er net, så opdateringer slår igennem som før. Data fra Dropbox gemmes aldrig som en gammel kopi. Installation kræver https, så det virker på GitHub Pages og tools.roberthendel.dk, men ikke når filen åbnes direkte fra computeren.
+
+En installeret app åbner altid redigeringsversionen. Kolleger, der bruger visningslinket, skal åbne linket i browseren eller gemme det som bogmærke.
 
 ## Opdatering af filerne
 
