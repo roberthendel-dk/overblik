@@ -113,6 +113,8 @@ a { color: var(--blaa); }
 .dag-dato { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .dag-maerker { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; min-height: 22px; }
 .maerke { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--linje); color: var(--grafit); background: var(--flade); }
+.maerke.tal { font-weight: 700; color: var(--blaek); border-color: #b9bbb6; }
+.maerke.tal.mangler { color: var(--roed); border-color: var(--roed); }
 .maerke.mangler { border-color: var(--roed); color: var(--roed); background: var(--roed-lys); }
 .maerke.ekstra { border-color: var(--blaa); color: var(--blaa); background: var(--blaa-lys); }
 
@@ -924,9 +926,9 @@ function printDel(d, avis, hs, journalistFilter, medBank, flere) {
   if (plan && plan.trykTid && !status) m += '<span class="maerke ekstra">Tryk kl. ' + esc(fmtTid(plan.trykTid)) + '</span>';
   const siderI = grupper.reduce((s, g) => s + g.sider, 0);
   const maalI = grupper.reduce((s, g) => s + g.maal, 0);
-  m += '<span class="maerke" title="Sider med stof i forhold til sidemålet">' + PP.fmtSider(siderI) + (journalistFilter ? ' sider' : ' af ' + PP.fmtSider(maalI) + ' sider') + '</span>';
-  if (mangler > 0.05 && !status) m += '<span class="maerke' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
-  m += '<span class="maerke">' + antalPrint + (antalPrint === 1 ? ' enhed til print' : ' enheder til print') + '</span>';
+  m += '<span class="maerke tal" title="Sider med stof i forhold til sidemålet">' + PP.fmtSider(siderI) + (journalistFilter ? ' sider' : ' af ' + PP.fmtSider(maalI) + ' sider') + '</span>';
+  if (mangler > 0.05 && !status) m += '<span class="maerke tal' + (haster ? ' mangler' : '') + '">Mangler ' + PP.fmtSider(mangler) + ' sider</span>';
+  m += '<span class="maerke tal">' + antalPrint + (antalPrint === 1 ? ' enhed til print' : ' enheder til print') + '</span>';
   if (flere) m = '<div class="maerke-raekke">' + m + '</div>';
   const medStof = grupper.filter((g) => g.historier.length);
   const udenStof = grupper.filter((g) => !g.historier.length);
