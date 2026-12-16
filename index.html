@@ -359,6 +359,7 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .tilfoej .felt { min-width: 150px; }
 .maerke-raekke { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; width: 100%; }
 .maerke-avis { font-size: 12px; font-weight: 600; }
+.plads { display: inline-block; font-size: 11.5px; font-weight: 700; color: #fff; background: #10243b; border-radius: 3px; padding: 2px 6px; line-height: 1.2; }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -550,6 +551,13 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
         <div class="felter" id="printFelter">
           <label class="ukendt"><input type="checkbox" name="printUkendt"> Dato ukendt – læg i artikelbanken</label>
           <label class="felt" style="grid-column: span 2" data-print-dato><span>Papiravis</span><select name="printDato"></select><span class="hjaelp">Kun dage med papiravis kan vælges.</span><span class="fejl" data-fejl="printDato"></span></label>
+          <label class="felt"><span>Plads i avisen</span><select name="printPlads">
+            <option value="">Beregnet ud fra ordtal</option>
+            <option value="1">Helside (1 side)</option>
+            <option value="2">Opslag (2 sider)</option>
+            <option value="andet">Andet antal sider</option>
+          </select></label>
+          <label class="felt" id="printSiderFelt" hidden><span>Antal sider</span><input type="number" name="printSider" min="0.5" step="0.5" inputmode="decimal"></label>
           <div class="felt"><span>Sideforbrug</span><div id="sideInfo" style="padding-top:8px"></div></div>
         </div>
       </fieldset>
@@ -647,7 +655,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 <input type="file" id="filVaelger" accept=".xlsx,.xls" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="kerne.js?v=2026-12-16b"></script>
+<script src="kerne.js?v=2026-12-16c"></script>
 <script>
 (function () {
 'use strict';
@@ -847,7 +855,7 @@ function printForDag(d, historier, ts) {
   const grupper = komListe.concat(ekstra).map((k) => {
     const hs = paaDag.filter((h) => (k === '' ? !h.kommune : h.kommune === k));
     const fast = (ts || []).filter((h) => h.kommune === k);
-    const sider = hs.concat(fast).reduce((s, h) => s + PP.sideforbrug(PP.ordtal(h).ord, ind().ordPrSide), 0);
+    const sider = hs.concat(fast).reduce((s, h) => s + PP.siderFor(h, ind().ordPrSide), 0);
     const maal = Number(((ind().sidemaal[k] || [])[ugd]) || 0);
     return { kommune: k || 'Uden kommune', historier: hs.sort((a, b) => titel(a).localeCompare(titel(b), 'da')), sider, maal };
   });
@@ -1064,8 +1072,10 @@ function renderKommune(g, journalistFilter, haster) {
   const tal = PP.fmtSider(g.sider) + (journalistFilter ? ' sider' : ' af ' + PP.fmtSider(g.maal) + ' sider');
   const rows = g.historier.map((h) => {
     const o = PP.ordtal(h);
-    return raekke(h, null, [esc(jListe(h)), fmtOrd(h) ? esc(fmtOrd(h)) : 'Ordtal mangler',
-      o.ord ? PP.fmtSider(PP.sideforbrug(o.ord, ind().ordPrSide)) + ' s.' : '']);
+    const plads = PP.pladsNavn(h);
+    return raekke(h, null, [plads ? '<span class="plads">' + esc(plads) + '</span>' : '', esc(jListe(h)),
+      fmtOrd(h) ? esc(fmtOrd(h)) : (plads ? '' : 'Ordtal mangler'),
+      plads || o.ord ? PP.fmtSider(PP.siderFor(h, ind().ordPrSide)) + ' s.' : '']);
   }).join('');
   return '<div class="kommune"><div class="kom-hoved"><span class="kom-navn">' + esc(g.kommune) + '</span>' +
     (antal ? '<span class="dummy" aria-hidden="true">' + dummy + '</span>' : '') + '</div>' +
@@ -1415,6 +1425,9 @@ function aabnKort(id, forvalg) {
   fyldSelect(form.udgivelsesstatus, PP.UDGIVELSESSTATUS, v.udgivelsesstatus);
   fyldSelect(form.onlinePrioritet, [['', 'Ingen prioritet']].concat(PP.PRIORITETER.map((p) => [p, p])), v.onlinePrioritet || '');
   form.print.checked = !!v.print;
+  const fp = PP.fastPlads(v);
+  form.printPlads.value = !fp ? '' : fp === 1 || fp === 2 ? String(fp) : 'andet';
+  form.printSider.value = fp && fp !== 1 && fp !== 2 ? fp : '';
   form.printUkendt.checked = !!v.print && !v.printDato;
   fyldPrintDatoer(v.printDato);
   form.noter.value = v.noter;
@@ -1502,7 +1515,10 @@ function opdaterKortTilstand() {
   $('#knapGem').textContent = (!$('#dubletAdvarsel').hidden && id && dubletBekraeftet) ? 'Gem alligevel' : 'Gem';
   // Sideforbrug
   const ord = Number(form.omfangFaktisk.value) || Number(form.omfangForventet.value) || 0;
-  $('#sideInfo').textContent = ord ? PP.fmtSider(PP.sideforbrug(ord, ind().ordPrSide)) + ' sider ved ' + ind().ordPrSide + ' ord pr. side' : 'Angiv ordtal under Levering';
+  $('#printSiderFelt').hidden = form.printPlads.value !== 'andet';
+  const fast = form.printPlads.value === 'andet' ? Number(form.printSider.value) || 0 : Number(form.printPlads.value) || 0;
+  $('#sideInfo').textContent = fast ? 'Fylder ' + PP.fmtSider(fast) + (fast === 1 ? ' side' : ' sider') + ' uanset ordtal'
+    : ord ? PP.fmtSider(PP.sideforbrug(ord, ind().ordPrSide)) + ' sider ved ' + ind().ordPrSide + ' ord pr. side' : 'Angiv ordtal under Levering';
 }
 form.artikelId.addEventListener('blur', () => {
   const id = PP.udtraekArtikelId(form.artikelId.value);
@@ -1589,6 +1605,7 @@ form.addEventListener('submit', (e) => {
     onlinePrioritet: form.online.checked ? form.onlinePrioritet.value : '',
     print: form.print.checked,
     printDato: form.print.checked && !form.printUkendt.checked ? form.printDato.value : '',
+    printSider: !form.print.checked ? '' : form.printPlads.value === 'andet' ? (Number(form.printSider.value) > 0 ? Number(form.printSider.value) : '') : (Number(form.printPlads.value) || ''),
     noter: form.noter.value
   }));
   if (kortFast) {

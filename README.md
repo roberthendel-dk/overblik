@@ -82,6 +82,10 @@ Knappen **Generér overblik** samler en dags historier til en mail: endelig rubr
 
 En onlinehistorie markeret *Udgivet* vises som gul **Klar til udgivelse**, indtil det planlagte tidspunkt er passeret. Derefter bliver den grøn **Udgivet** af sig selv, også uden genindlæsning. Linket til sn.dk bliver først aktivt fra udgivelsestidspunktet. Har historien ikke et klokkeslæt, regnes den som udgivet fra udgivelsesdagens start.
 
+## Fast plads i avisen (opslag)
+
+Under Print i historiekortet kan man under **Plads i avisen** vælge *Helside (1 side)*, *Opslag (2 sider)* eller *Andet antal sider*, f.eks. til artikler med mange billeder. Artiklen tæller så med det faste antal sider i sideforbruget, sidemålet og ombrydningsdummyen, uanset ordtal. I printoverblikket får den et mørkt mærke, f.eks. *Opslag*. Standard er *Beregnet ud fra ordtal*. I Excel ligger værdien i kolonnen *Fast plads (sider)*.
+
 ## Prioritet online
 
 Under Online i historiekortet kan man vælge en prioritet: *Lav, Mellem, Høj, Meget høj* eller *Top*. Feltet er frivilligt. Prioriteten vises som et lille mærke med en til fem streger på artiklen under Online. *Top* er en rød pille. Prioriteten står også i Generér overblik og i Excel-kolonnen *Prioritet online*.

@@ -303,6 +303,26 @@
     return o / s;
   }
 
+  /** Fast plads i avisen (f.eks. 2 = opslag), eller 0 når pladsen beregnes ud fra ordtallet */
+  function fastPlads(h) {
+    const n = Number(h && h.printSider);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  /** Historiens sideforbrug i avisen: fast plads, hvis den er valgt, ellers ud fra ordtallet */
+  function siderFor(h, ordPrSide) {
+    return fastPlads(h) || sideforbrug(ordtal(h).ord, ordPrSide);
+  }
+
+  /** "Opslag", "Helside" eller "3 sider" – tom ved beregnet plads */
+  function pladsNavn(h) {
+    const n = fastPlads(h);
+    if (!n) return '';
+    if (n === 2) return 'Opslag';
+    if (n === 1) return 'Helside';
+    return fmtSider(n).replace(',0', '') + ' sider';
+  }
+
   /** "1,5" – én decimal, dansk komma */
   function fmtSider(n) {
     return (Math.round(n * 10) / 10).toFixed(1).replace('.', ',');
@@ -444,6 +464,7 @@
       onlinePrioritet: '',
       print: false,
       printDato: '',
+      printSider: '', // fast plads i avisen i sider (f.eks. 2 = opslag); tom = beregnet ud fra ordtal
       noter: '',
       fast: '', // 'tidogsted' for den faste Tid & Sted-rubrik
       opdateret: new Date().toISOString(),
@@ -632,7 +653,7 @@
     ['produktionsstatus', 'Produktionsstatus'],
     ['online', 'Online'], ['onlineDato', 'Onlinedato'], ['onlineTid', 'Onlinetidspunkt'],
     ['udgivelsesstatus', 'Udgivelsesstatus'], ['onlinePrioritet', 'Prioritet online'],
-    ['print', 'Print'], ['printDato', 'Printdato'],
+    ['print', 'Print'], ['printDato', 'Printdato'], ['printSider', 'Fast plads (sider)'],
     ['noter', 'Noter'], ['fast', 'Type'], ['opdateret', 'Opdateret'], ['slettet', 'Slettet']
   ];
 
@@ -712,6 +733,7 @@
         onlinePrioritet: PRIORITETER.includes(String(g('onlinePrioritet') || '')) ? String(g('onlinePrioritet')) : '',
         print: fraJaNej(g('print')),
         printDato: normaliserDato(g('printDato')),
+        printSider: Number(String(g('printSider') || '').replace(',', '.')) > 0 ? Number(String(g('printSider')).replace(',', '.')) : '',
         noter: String(g('noter') || ''),
         fast: String(g('fast') || ''),
         opdateret: String(g('opdateret') || ''),
@@ -729,7 +751,7 @@
     standardKalender, erPrintdag, printdagNote, naestePrintdag, printdagFraOgMed, kommendePrintdage, avisForDag, aviserForDag, avisNavn,
     saerligPlan, produktionsdag, trykdeadline,
     paaskedag, danskeHelligdage,
-    sideforbrug, fmtSider,
+    sideforbrug, fmtSider, fastPlads, siderFor, pladsNavn,
     STANDARD_LINKS, udtraekArtikelId, artikelLink, dropboxDirekteLink, kodVisning, afkodVisning,
     KOMMUNER, PRODUKTIONSSTATUS, UDGIVELSESSTATUS, PRIORITETER,
     nytId, standardIndstillinger, nyHistorie, ordtal, flet, erIArtikelbank, erIde, byline, lavOverblik,

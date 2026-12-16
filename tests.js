@@ -177,6 +177,15 @@
       lig(PP.ordtal({ omfangForventet: 600, omfangFaktisk: 720 }), { ord: 720, faktisk: true });
     });
 
+    t('Fast plads i avisen: opslag tæller 2 sider uanset ordtal', () => {
+      lig(PP.siderFor({ omfangForventet: 600, printSider: 2 }, 850), 2);
+      lig(PP.siderFor({ omfangForventet: 1700, printSider: '' }, 850), 2, 'beregnet');
+      lig(PP.siderFor({ omfangForventet: 1700, printSider: 1 }, 850), 1, 'helside');
+      lig([PP.pladsNavn({ printSider: 2 }), PP.pladsNavn({ printSider: 1 }), PP.pladsNavn({ printSider: 3 }), PP.pladsNavn({ printSider: 1.5 }), PP.pladsNavn({})], ['Opslag', 'Helside', '3 sider', '1,5 sider', '']);
+      const h = PP.nyHistorie({ id: 'o1', arbejdsrubrik: 'Billedserie', print: true, printDato: '2026-12-17', printSider: 2, opdateret: '2026-12-16T10:00:00Z' });
+      lig(PP.fraArk(PP.tilArk({ historier: [h], indstillinger: PP.standardIndstillinger() })).historier[0].printSider, 2, 'Excel');
+    });
+
     // --- Artikel-id ---
     t('Rent id, DrPublish-URL og sn.dk-URL giver samme id', () => {
       lig(PP.udtraekArtikelId('12345678'), '12345678');
