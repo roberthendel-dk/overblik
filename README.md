@@ -104,6 +104,15 @@ Hver kommune har en fast Tid & Sted på alle dage med papiravis. Den står i dag
 - Funktionen kan slås fra, og det forventede ordtal kan ændres, under **Indstillinger › Sidemål**.
 - I Excel står gemte ændringer som rækker med `Type = tidogsted`.
 
+## Eksportér (HTML-fil og PDF)
+
+Knappen **Eksportér** laver et øjebliksbillede af de fire dage, som overblikket viser lige nu, med samme filtre og alle sektioner foldet ud:
+
+- **HTML-fil:** Hentes med det samme, f.eks. `produktionsplan-2026-12-27.html`. Filen er selvstændig, uden JavaScript og uden afhængighed af Dropbox, og har klikbare links til DrPublish og sn.dk. Den kan lægges i OneDrive eller SharePoint, men de viser normalt ikke HTML direkte. Man skal hente filen og åbne den i browseren.
+- **PDF:** Åbner browserens udskrift i liggende A4 med et hoved, der viser periode, filtre og tidspunkt. Vælg *Gem som PDF*. En PDF vises direkte i SharePoint, OneDrive og Teams.
+
+Begge er øjebliksbilleder og opdateres ikke. Lav en ny eksport for at få den seneste plan. Eksport virker også i visningen for kolleger.
+
 ## Idéer
 
 Knappen **Idéer** ved siden af Artikelbank viser alle artikler med status *Idé*, med antal på knappen. **Ny idé** opretter en idé, der kun skal have arbejdsrubrik og kommune. Journalist, noter og datoer er frivillige. Idéer ligger ikke i artikelbanken. Skift status, f.eks. til *Planlagt*, for at gøre en idé til en artikel. Så flytter den over i artikelbanken eller ind i overblikket, hvis den har datoer. En idé med leveringsdato står også under Leverancer på dagen.

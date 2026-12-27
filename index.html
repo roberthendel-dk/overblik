@@ -362,6 +362,11 @@ legend label { font: 400 13px var(--sans); display: inline-flex; gap: 6px; align
 .maerke-raekke { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; width: 100%; }
 .maerke-avis { font-size: 12px; font-weight: 600; }
 .plads { display: inline-block; font-size: 11.5px; font-weight: 700; color: #fff; background: #10243b; border-radius: 3px; padding: 2px 6px; line-height: 1.2; }
+.eks-valg { display: grid; gap: 10px; }
+.eks-knap { display: flex; flex-direction: column; gap: 3px; text-align: left; border: 1px solid var(--linje); background: var(--flade); border-radius: var(--r); padding: 12px 14px; cursor: pointer; }
+.eks-knap:hover { border-color: var(--blaek); background: var(--papir); }
+.eks-knap strong { font: 700 15px/1.2 var(--serif); }
+.eks-knap span { font-size: 13px; color: var(--grafit); }
 .bank-under { color: var(--grafit); font-size: 13px; margin-top: 2px; }
 .bank-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 4px; border-top: 1px solid var(--linje-svag); }
 .bank-r:first-child { border-top: 0; }
@@ -434,10 +439,36 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
   .dlg-krop { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.print-hoved { display: none; }
 @media print {
-  .linje, .hoved .hoejre, .h-links, .fod, .faner { display: none !important; }
-  .gitter { grid-template-columns: repeat(4, 1fr); }
-  .dag { display: block !important; }
+  @page { size: A4 landscape; margin: 8mm; }
+  html, body { background: #fff; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hoved, .linje, .faner, .fod, dialog, .toast, #velkommen, .h-links, .pil { display: none !important; }
+  .print-hoved { display: flex !important; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--blaek); padding: 0 0 4px; margin-bottom: 6px; }
+  .print-hoved strong { font: 700 16px/1.1 var(--serif); }
+  .print-hoved span { font-size: 9.5px; color: var(--grafit); }
+  .gitter { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; min-height: 0 !important; }
+  .dag { display: block !important; border-right: 1px solid var(--linje) !important; border-bottom: 0 !important; }
+  .dag:last-child { border-right: 0 !important; }
+  .dag-hoved { padding: 6px 8px; }
+  .dag-navn { font-size: 14px; }
+  .sek-krop[hidden] { display: block !important; }
+  .sektion.sek-leverancer, .sektion.sek-online, .sektion.sek-print { margin: 6px 6px 0; box-shadow: none; }
+  .sek-knap { min-height: 0; padding: 5px 8px; }
+  .h { padding: 3px 4px; break-inside: avoid; }
+  .status { font-size: 9px; padding: 1px 5px 1px 4px; }
+  .ingen-print { margin: 6px; min-height: 40px; font-size: 10px; }
+  /* Faste størrelser i udskriften, så rubrikken altid er størst */
+  .h-titel, .kom-navn { font-size: 10.5px; }
+  .h-meta, .h-tid, .kom-tal, .kom-diff, .kom-tomme, .dagbank, .sek-antal, .sek-dato, .tom, .dag-dato { font-size: 8.5px; }
+  .h-meta { line-height: 1.5; }
+  .sek-titel { font-size: 11.5px; }
+  .maerke, .maerke.tal { font-size: 8.5px; padding: 0 6px; }
+  .ts-lbl { font-size: 9px; } .ts-knap { font-size: 8px; min-height: 0; padding: 1px 5px; }
+  .ts-linje { margin-top: 4px; padding-top: 4px; }
+  .status { font-size: 8px; padding: 1px 4px; margin-right: 4px; } .status svg { width: 9px; height: 9px; }
+  .plads, .prio { font-size: 8px; }
+  .side { width: 9px; height: 12px; border-width: 1px; }
 }
 </style>
 </head>
@@ -451,6 +482,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
   <div class="hoejre">
     <span class="sync" id="sync" data-tilstand="lokal" role="status" aria-live="polite">Gemt i browseren</span>
     <button class="knap" id="knapOverblik" type="button">Generér overblik</button>
+    <button class="knap" id="knapEksport" type="button">Eksportér</button>
     <button class="knap" id="knapBank" type="button">Artikelbank <span class="antal" id="bankAntal"></span></button>
     <button class="knap" id="knapIdeer" type="button">Idéer <span class="antal" id="ideAntal"></span></button>
     <button class="knap" id="knapIndstillinger" type="button">Indstillinger</button>
@@ -487,6 +519,7 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
 </nav>
 
 <div class="faner" id="faner" role="tablist" aria-label="Vælg dag"></div>
+<div class="print-hoved" id="printHoved" aria-hidden="true"></div>
 <main id="hovedindhold">
   <div class="gitter" id="gitter"></div>
 </main>
@@ -609,6 +642,23 @@ table.maal td.slukket input { background: var(--papir); color: var(--grafit); }
       <div class="hoejre">
         <a class="knap" id="ovMail">Åbn i mail</a>
         <button class="knap primaer" type="button" id="ovKopier">Kopiér overblik</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Eksportér -->
+<dialog id="eksport" aria-labelledby="eksTitel">
+  <div class="dlg" style="max-width:560px">
+    <div class="dlg-hoved">
+      <h2 id="eksTitel">Eksportér overblik</h2>
+      <button class="knap luk" type="button" data-luk>Luk</button>
+    </div>
+    <div class="dlg-krop">
+      <p class="bank-under" id="eksInfo" style="margin:0 0 14px"></p>
+      <div class="eks-valg">
+        <button class="eks-knap" type="button" id="eksHtml"><strong>HTML-fil</strong><span>Hentes med det samme. Klikbare links. Kan gemmes i OneDrive/SharePoint, men skal hentes for at blive set.</span></button>
+        <button class="eks-knap" type="button" id="eksPdf"><strong>PDF</strong><span>Åbner udskrift i liggende A4. Vælg „Gem som PDF“. Vises direkte i SharePoint, OneDrive og Teams.</span></button>
       </div>
     </div>
   </div>
@@ -1246,6 +1296,83 @@ $('#ovAdvarsler').addEventListener('click', (e) => {
   $('#overblik').close();
   aabnKort(b.dataset.ovAabn);
 });
+
+/* ============ Eksportér (HTML-fil og PDF) ============ */
+function eksportBeskrivelse() {
+  const dage = PP.dageFra(view.start, 4);
+  const filtre = view.kommuner.concat(view.journalister);
+  const nu = new Date();
+  return {
+    titel: 'Produktionsplan',
+    periode: PP.formatLang(dage[0]) + ' – ' + PP.formatLang(dage[3]).replace(/^./, (c) => c.toLowerCase()) + ' ' + dage[3].slice(0, 4),
+    filtre: filtre.length ? 'Filtreret på ' + filtre.join(', ') : 'Alle kommuner og journalister',
+    tid: 'Eksporteret ' + nu.toLocaleDateString('da-DK', { day: 'numeric', month: 'long', year: 'numeric' }) + ' kl. ' + nu.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })
+  };
+}
+/** Tegner overblikket med alle sektioner foldet ud, kører fn og sætter foldningen tilbage */
+function medAltUdfoldet(fn) {
+  const gem = ui.foldet;
+  ui.foldet = {};
+  render();
+  try { return fn(); } finally { ui.foldet = gem; render(); }
+}
+function lavStatiskHtml() {
+  const b = eksportBeskrivelse();
+  const gitter = medAltUdfoldet(() => $('#gitter').outerHTML);
+  const w = document.createElement('div');
+  w.innerHTML = gitter;
+  w.querySelectorAll('[data-flyt], .ikon[aria-disabled="true"]').forEach((el) => el.remove());
+  w.querySelectorAll('button').forEach((btn) => {
+    const el = document.createElement(btn.classList.contains('sek-knap') ? 'div' : 'span');
+    el.className = btn.className;
+    el.innerHTML = btn.innerHTML;
+    if (btn.title) el.title = btn.title;
+    btn.replaceWith(el);
+  });
+  w.querySelectorAll('[data-aabn], [data-fold], [aria-expanded], [tabindex]').forEach((el) => {
+    ['data-aabn', 'data-fold', 'aria-expanded', 'tabindex'].forEach((a) => el.removeAttribute(a));
+  });
+  w.querySelectorAll('.dag').forEach((d) => d.classList.add('vist'));
+  const css = $('head style').textContent;
+  const fav = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="3" y="3" width="58" height="58" rx="8" fill="#10243b"/><g fill="#fff"><rect x="11" y="12" width="8" height="40" rx="2"/><rect x="23" y="12" width="8" height="40" rx="2"/><rect x="35" y="12" width="8" height="40" rx="2"/><rect x="47" y="12" width="6" height="40" rx="2"/></g><g fill="#c52532"><rect x="12" y="22" width="6" height="10" rx="1"/><rect x="24" y="33" width="6" height="12" rx="1"/><rect x="36" y="18" width="6" height="15" rx="1"/><rect x="48" y="29" width="4" height="10" rx="1"/></g></svg>');
+  return '<!DOCTYPE html>\n<html lang="da">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+    '<title>' + esc(b.titel + ' – ' + b.periode) + '</title>\n<link rel="icon" href="' + fav + '">\n<style>\n' + css + '\n' +
+    '/* Statisk eksport: ingen knapper, alle dage synlige */\n' +
+    '.sek-knap, .h, .h-titel, .ts-knap { cursor: default; } .pil { display: none; } .h:hover { outline: none; }\n' +
+    '.eks-hoved { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 24px; flex-wrap: wrap; padding: 16px 24px 12px; border-bottom: 2px solid var(--blaek); background: var(--flade); }\n' +
+    '.eks-hoved h1 { font: 700 24px/1.1 var(--serif); margin: 0; } .eks-hoved p { margin: 2px 0 0; color: var(--grafit); font-size: 13px; }\n' +
+    '.eks-fod { padding: 12px 24px; color: var(--grafit); font-size: 12px; border-top: 1px solid var(--linje); }\n' +
+    '@media (max-width: 699px) { .dag { display: block !important; border-bottom: 2px solid var(--linje) !important; } }\n' +
+    '@media print { .eks-hoved { padding: 0 0 4px; } .eks-fod { display: none; } }\n' +
+    '</style>\n</head>\n<body>\n' +
+    '<header class="eks-hoved"><div><h1>' + esc(b.titel) + '</h1><p>' + esc(b.periode) + ' · ' + esc(b.filtre) + '</p></div><p>' + esc(b.tid) + '</p></header>\n' +
+    '<main>' + w.innerHTML + '</main>\n' +
+    '<footer class="eks-fod">Øjebliksbillede fra Produktionsplan. Siden opdateres ikke – lav en ny eksport for at få den seneste plan.</footer>\n</body>\n</html>\n';
+}
+$('#knapEksport').addEventListener('click', () => {
+  const b = eksportBeskrivelse();
+  $('#eksInfo').textContent = b.periode + ' · ' + b.filtre + '. Det samme som overblikket viser nu, med alle sektioner foldet ud.';
+  $('#eksport').showModal();
+});
+$('#eksHtml').addEventListener('click', () => {
+  const html = lavStatiskHtml();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  a.download = 'produktionsplan-' + view.start + '.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  $('#eksport').close();
+  visToast('HTML-filen er hentet');
+});
+let foerPrint = null;
+$('#eksPdf').addEventListener('click', () => {
+  const b = eksportBeskrivelse();
+  $('#printHoved').innerHTML = '<strong>' + esc(b.titel) + '</strong><span>' + esc(b.periode) + ' · ' + esc(b.filtre) + ' · ' + esc(b.tid) + '</span>';
+  $('#eksport').close();
+  foerPrint = ui.foldet; ui.foldet = {}; render();
+  setTimeout(() => window.print(), 50);
+});
+window.addEventListener('afterprint', () => { if (foerPrint) { ui.foldet = foerPrint; foerPrint = null; render(); } });
 
 /* ============ Idéer ============ */
 let fraIdeer = false;
